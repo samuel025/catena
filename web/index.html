@@ -66,6 +66,12 @@
   .reveal { opacity:0; transform:translateY(14px); animation:rise .8s var(--ease) forwards; animation-delay:var(--d,0s); }
   @keyframes rise { to { opacity:1; transform:none; } }
 
+  .proofrow { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:26px; max-width:620px; }
+  .proofrow a { display:block; text-decoration:none; background:var(--fog); border-radius:var(--r); padding:12px 14px; transition:transform .2s var(--ease), background .2s; }
+  .proofrow a:hover { transform:translateY(-2px); background:#ebebf1; }
+  .proofrow b { display:block; font-size:22px; line-height:1.1; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .proofrow span { display:block; font-size:12px; color:var(--graphite); margin-top:4px; line-height:1.3; }
+  @media (max-width:640px){ .proofrow { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .stage { background:var(--fog); border-radius:var(--r); padding:28px; position:relative; overflow:hidden; }
   .stage h3 { margin:0 0 4px; font-size:14px; font-weight:600; } .stage p { margin:0 0 6px; color:var(--graphite); font-size:13px; }
   .stage svg { width:100%; height:auto; display:block; }
@@ -175,6 +181,9 @@
   .how-grid > div { background:var(--fog); border-radius:var(--r); padding:28px; }
   .how-grid .num { width:32px; height:32px; border-radius:var(--r-tag); background:var(--ink); color:var(--paper); display:grid; place-items:center; font-weight:600; font-size:14px; margin-bottom:56px; }
   .how-grid h3 { margin:0 0 8px; font-size:20px; letter-spacing:-.01em; font-weight:600; } .how-grid p { margin:0; font-size:14px; color:var(--graphite); line-height:1.5; }
+  .plug { margin-top:16px; display:flex; gap:24px; align-items:center; justify-content:space-between; background:var(--ink); color:var(--paper); border-radius:var(--r); padding:24px 28px; font-size:15px; line-height:1.5; }
+  .plug b { color:var(--paper); } .plug div { color:#c9cbd3; max-width:80ch; } .plug .ghost { color:var(--paper); white-space:nowrap; }
+  @media (max-width:700px){ .plug { flex-direction:column; align-items:flex-start; } }
   .rules { margin-top:16px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; } .rules div { border:1px solid var(--mist); border-radius:var(--r); padding:20px 24px; font-size:14px; color:var(--graphite); } .rules b { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; font-weight:600; }
   @media (max-width:900px){ .how-grid{grid-template-columns:1fr 1fr;} .rules{grid-template-columns:1fr;} } @media (max-width:520px){ .how-grid{grid-template-columns:1fr;} .how-grid .num{margin-bottom:24px;} }
   .io { opacity:0; transform:translateY(20px); transition:opacity .8s var(--ease), transform .8s var(--ease); } .io.in { opacity:1; transform:none; }
@@ -206,13 +215,19 @@
   <div>
     <div class="eyebrow reveal"><i></i>Reactive Meets AI</div>
     <h1 class="reveal" style="--d:.05s">One repayment record. Credit on <em>every chain.</em></h1>
-    <p class="lead reveal" style="--d:.12s">A small neural network inside a Reactive contract scores a wallet from its loan history on Base and Unichain, then sets how much it can borrow on both.</p>
+    <p class="lead reveal" style="--d:.12s">A small neural network inside a Reactive contract scores a wallet from its loan history across chains, then sets how much it can borrow in every connected lending pool. Any pool can plug in.</p>
     <form class="lookup reveal" style="--d:.2s" id="f" role="search">
       <input id="addr" aria-label="Wallet address" placeholder="Paste a wallet address, 0x…" spellcheck="false" autocomplete="off">
       <button class="btn">Look up</button>
     </form>
     <div class="examples reveal" style="--d:.26s" id="examples"></div>
-    <div class="reveal" style="--d:.32s;margin-top:22px"><a class="ghost" href="#how"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M8 6.5 13 10l-5 3.5z" fill="currentColor"/></svg>See how a score becomes a limit</a></div>
+    <div class="proofrow reveal" style="--d:.3s" aria-label="Measured on testnet">
+      <a href="#proof"><b>~2 s</b><span>repay on Base, new limit on Unichain</span></a>
+      <a href="#how"><b>37k gas</b><span>AI inference inside the contract</span></a>
+      <a href="#pools"><b>Live</b><span>pools join a running network</span></a>
+      <a href="https://github.com/samuel025/catena#safety" target="_blank" rel="noopener"><b>18/18</b><span>broken safety rules caught by tests</span></a>
+    </div>
+    <div class="reveal" style="--d:.36s;margin-top:22px"><a class="ghost" href="#how"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M8 6.5 13 10l-5 3.5z" fill="currentColor"/></svg>See how a score becomes a limit</a></div>
   </div>
   <div class="stage reveal" style="--d:.18s" aria-hidden="true">
     <h3>Follow one repayment</h3><p>A repayment on Base reaches Unichain in about two seconds.</p>
@@ -266,7 +281,7 @@
         <div id="wbox"></div>
         <div class="wlog" id="wlog" aria-live="polite"></div>
       </section>
-      <section class="card c12">
+      <section class="card c12" id="pools" style="scroll-margin-top:80px">
         <div class="label">Pools in the network <span class="aside">Read live from the registry on Lasna</span></div>
         <div class="grid" style="gap:28px">
           <div class="c5" style="min-width:0">
@@ -291,7 +306,11 @@
       <div class="io"><div class="num">1</div><h3>Pools emit events</h3><p>Each pool announces Borrowed, Repaid (on time or late) and Defaulted. Nothing else is trusted.</p></div>
       <div class="io" style="transition-delay:.08s"><div class="num">2</div><h3>The model scores</h3><p>A reactive contract on Lasna updates six inputs and runs a small neural net in integer math. Every node gets the same answer.</p></div>
       <div class="io" style="transition-delay:.16s"><div class="num">3</div><h3>Rules set the tier</h3><p>The score proposes a tier. Hard rules decide what applies: a default zeroes everything, and limits climb one tier at a time.</p></div>
-      <div class="io" style="transition-delay:.24s"><div class="num">4</div><h3>Callbacks set quotas</h3><p>The total limit is split into a fixed quota per chain and pushed to each pool, which rejects stale updates.</p></div>
+      <div class="io" style="transition-delay:.24s"><div class="num">4</div><h3>Callbacks set quotas</h3><p>Each pool gets its fixed share of the wallet's total limit by callback, and rejects stale updates.</p></div>
+    </div>
+    <div class="plug io">
+      <div><b>Any lending pool can plug in, even after launch.</b> It inherits one contract, reports three kinds of loan event and reads one limit. Its share of every wallet's limit comes from a reserve, so total credit never exceeds the wallet's limit as the network grows, and a late joiner catches up on existing wallets with one sync.</div>
+      <a class="ghost" href="https://github.com/samuel025/catena/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
     </div>
     <div class="rules">
       <div class="io"><b>Monotone by construction</b>More on-time repayments never lower a score. More late ones never raise it.</div>
@@ -306,7 +325,7 @@
     <div><div class="fbrand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#111823"/><path d="M12 12.5a4.5 4.5 0 0 1 4.5-4.5H18v3h-1.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H18v3h1.5a4.5 4.5 0 0 0 0-9" fill="none" stroke="#ff5900" stroke-width="2.4" stroke-linecap="round"/></svg>Catena</div>
       <p class="fnote">A hackathon prototype on test networks. Scores come from a model trained on synthetic data and are not real credit assessments. Explanations are model sensitivities, not definitive reasons.</p></div>
     <div><h4>Contracts</h4><div id="flinks"></div></div>
-    <div><h4>Project</h4><a href="https://github.com/samuel025/catena" target="_blank" rel="noopener">Source code</a><a href="https://github.com/samuel025/catena/blob/main/model/model_card.md" target="_blank" rel="noopener">Model card</a><a href="https://github.com/samuel025/catena/blob/main/model/evaluation.md" target="_blank" rel="noopener">Model evaluation</a></div>
+    <div><h4>Project</h4><a href="https://github.com/samuel025/catena" target="_blank" rel="noopener">Source code</a><a href="https://github.com/samuel025/catena/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide</a><a href="https://github.com/samuel025/catena/blob/main/model/model_card.md" target="_blank" rel="noopener">Model card</a><a href="https://github.com/samuel025/catena/blob/main/model/evaluation.md" target="_blank" rel="noopener">Model evaluation</a></div>
     <div><h4>Networks</h4><a href="https://reactive.network" target="_blank" rel="noopener">Reactive Network</a><a href="https://sepolia.basescan.org" target="_blank" rel="noopener">Base Sepolia</a><a href="https://sepolia.uniscan.xyz" target="_blank" rel="noopener">Unichain Sepolia</a></div>
   </div>
   <div class="fine">Built for the Reactive Omni Buildathon, Reactive Meets AI track. MIT licensed.</div>
@@ -369,17 +388,19 @@
 
   // ---------- lookup
   const q = new URLSearchParams(location.search).get("w");
-  if (q) { $("addr").value = q; load(q, false); } else empty();
+  // Judges land on a real passport, not an empty card: show the first example until they look up another wallet.
+  if (q) { $("addr").value = q; load(q, false); } else if ((CONFIG.examples || []).length) load(CONFIG.examples[0].address, false, true); else empty();
   $("f").addEventListener("submit", (e) => { e.preventDefault(); load($("addr").value.trim(), true); });
 
   function empty(msg) {
     $("who").textContent = "";
     $("out").innerHTML = `<div class="card empty"><h3>${msg || "Look up a wallet"}</h3><p>${msg ? "Check the address and try again." : "Paste an address above, or pick an example, to see its tier, quotas on each chain, the inputs the model saw and every scoring on Lasna."}</p></div>`;
   }
-  function load(a, scroll) {
+  function load(a, scroll, keepUrl) {
     if (!ethers.isAddress(a)) { clearInterval(timer); empty("That is not a valid address"); $("status").textContent = ""; if (scroll) $("passport").scrollIntoView(); return; }
-    current = ethers.getAddress(a); last = null; lastKey = ""; lastTx = new Set(); first = true; history.replaceState(null, "", "?w=" + current);
-    $("who").innerHTML = `<span class="mono">${current}</span>`;
+    current = ethers.getAddress(a); last = null; lastKey = ""; lastTx = new Set(); first = true; if (!keepUrl) history.replaceState(null, "", "?w=" + current);
+    const ex = (CONFIG.examples || []).find((e) => e.address.toLowerCase() === current.toLowerCase());
+    $("who").innerHTML = `${ex ? `<span class="tag" style="margin-right:8px">Example: ${esc(ex.label)}</span>` : ""}<span class="mono">${current}</span>`;
     $("out").innerHTML = `<div class="grid"><div class="skel c5"></div><div class="skel c7"></div><div class="skel c12"></div></div>`;
     if (scroll) $("passport").scrollIntoView();
     clearInterval(timer); refresh(); timer = setInterval(() => auto && refresh(), 4000);

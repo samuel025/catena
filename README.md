@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/samuel025/catena/actions/workflows/test.yml/badge.svg)](https://github.com/samuel025/catena/actions/workflows/test.yml)
 
-### Your repayment record, on every chain. Scored by AI on-chain, enforced across chains in about two seconds.
+### Your repayment record, on every chain. Scored by AI on-chain, enforced across chains in about two seconds, in any lending pool that plugs in.
 
 **[Live demo](https://catena-reactive.vercel.app/)** · Built for the Reactive Omni Buildathon, **Reactive Meets AI** track ·
 running on Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
@@ -15,10 +15,12 @@ cannot see who pays back. And the little history that exists is trapped on one c
 on Unichain still treats you as a stranger. As liquidity spreads across more chains, every borrower starts from zero on each.
 
 ## What Catena does
-Catena is a **cross-chain credit layer** that lending pools plug into:
-- **One passport per wallet**, built from loan events on every connected chain.
+Catena is a **cross-chain credit layer** that lending pools plug into, even after launch:
+- **Any lending pool can join a running network** by inheriting one contract. Each gets a fixed share of every wallet's
+  limit from a reserve, so total credit stays within the wallet's limit as pools join.
+- **One passport per wallet**, built from loan events in every connected pool.
 - **An AI model scores it inside a Reactive contract.** No oracle, no off-chain server, no model you have to trust blindly.
-- **The result becomes a borrowing limit on every chain.** Repay on Base and the new limit reaches Unichain about two seconds
+- **The result becomes a borrowing limit in every pool.** Repay on Base and the new limit reaches Unichain about two seconds
   later. Default anywhere and unsecured credit is cut everywhere.
 
 ## Why it needs Reactive
