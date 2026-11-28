@@ -33,15 +33,16 @@
   .nav { display:flex; align-items:center; justify-content:space-between; gap:16px; height:64px; }
   .brand { display:flex; align-items:center; gap:10px; font-weight:600; font-size:20px; letter-spacing:-.02em; text-decoration:none; }
   .brand svg { width:30px; height:30px; }
-  .navlinks { display:flex; align-items:center; gap:24px; font-size:14px; font-weight:500; }
-  .navlinks a { text-decoration:none; } .navlinks a:hover { color:var(--graphite); }
+  .navlinks { display:flex; align-items:center; gap:20px; font-size:14px; font-weight:500; }
+  .navlinks a, .navlinks .btn { text-decoration:none; white-space:nowrap; } .navlinks a:hover { color:var(--graphite); }
   .pills { display:flex; gap:8px; }
   .pill { display:flex; align-items:center; gap:7px; padding:4px 10px; border-radius:var(--r-tag); background:var(--fog); font-size:12px; font-weight:500; color:var(--graphite); white-space:nowrap; }
   .dot { width:7px; height:7px; border-radius:50%; background:var(--steel); position:relative; }
   .dot.up { background:var(--ink); } .dot.up::after { content:""; position:absolute; inset:-4px; border-radius:50%; border:1.5px solid var(--ember); opacity:0; animation:ping 2.4s var(--ease) infinite; }
   .dot.down { background:var(--ember); }
   @keyframes ping { 0% { transform:scale(.4); opacity:.9; } 80%,100% { transform:scale(1.5); opacity:0; } }
-  @media (max-width:980px){ .pills .pill:not(:first-child){display:none;} .navlinks a.hide-s{display:none;} }
+  @media (max-width:1360px){ .pills .pill:not(:first-child){display:none;} }
+  @media (max-width:980px){ .pills{display:none;} .navlinks a.hide-s{display:none;} }
 
   /* hero */
   .hero { display:grid; grid-template-columns:1.05fr .95fr; gap:48px; align-items:center; padding-top:72px; padding-bottom:80px; }
@@ -175,6 +176,28 @@
   .wlog a { color:var(--ink); }
   @media (max-width:860px){ .watch b { font-size:48px; } }
 
+  /* try bar (top of the passport section) */
+  .trybar { margin-bottom:28px; border:1px solid var(--mist); scroll-margin-top:80px; }
+  .trygrid { display:grid; grid-template-columns:5fr 7fr; gap:32px; align-items:start; }
+  .trysteps { margin:0; padding-left:20px; line-height:1.7; color:var(--graphite); font-size:14px; } .trysteps b { color:var(--ink); }
+  .wstats { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:14px; color:var(--graphite); margin-bottom:14px; } .wstats b { color:var(--ink); font-weight:600; }
+  @media (max-width:860px){ .trygrid { grid-template-columns:1fr; gap:18px; } }
+  #navWallet { min-height:36px; padding:6px 14px; font-size:13px; }
+
+  /* integrate */
+  .integrate { padding:24px 0 88px; scroll-margin-top:64px; }
+  .integrate h2 { font-size:clamp(28px,4vw,48px); letter-spacing:-.025em; line-height:1.2; font-weight:600; margin:0 0 12px; max-width:22ch; }
+  .integrate > .wrap > p { color:var(--graphite); max-width:62ch; margin:0 0 32px; font-size:18px; }
+  .isteps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .isteps > div { background:var(--fog); border-radius:var(--r); padding:24px; min-width:0; }
+  .isteps .num { width:32px; height:32px; border-radius:var(--r-tag); background:var(--ink); color:var(--paper); display:grid; place-items:center; font-weight:600; font-size:14px; margin-bottom:16px; }
+  .isteps h3 { margin:0 0 12px; font-size:20px; font-weight:600; letter-spacing:-.01em; }
+  .isteps p { margin:12px 0 0; font-size:13.5px; color:var(--graphite); line-height:1.5; }
+  .isteps pre { margin:0; background:var(--abyss); color:#e7e8ee; border-radius:10px; padding:14px 16px; overflow-x:auto; }
+  .isteps pre code { font-size:12px; line-height:1.6; color:inherit; }
+  .irules { margin-top:16px; border:1px solid var(--fog); } .irules td { vertical-align:top; } .irules td:first-child { width:30%; padding-right:16px; }
+  @media (max-width:900px){ .isteps { grid-template-columns:1fr; } .irules td:first-child { width:auto; } }
+
   /* how it works */
   .how { padding:80px 0; } .how h2 { font-size:clamp(28px,4vw,48px); letter-spacing:-.025em; line-height:1.2; font-weight:600; margin:0 0 12px; max-width:20ch; } .how > .wrap > p { color:var(--graphite); max-width:56ch; margin:0 0 40px; font-size:18px; }
   .how-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
@@ -208,7 +231,7 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#000"/><path d="M12 12.5a4.5 4.5 0 0 1 4.5-4.5H18v3h-1.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H18v3h1.5a4.5 4.5 0 0 0 0-9" fill="none" stroke="#ff5900" stroke-width="2.4" stroke-linecap="round"/></svg>
     Catena
   </a>
-  <div class="navlinks"><a href="#passport" class="hide-s">Passport</a><a href="#proof" class="hide-s">Live proof</a><a href="#how" class="hide-s">How it works</a><div class="pills" id="pills" aria-label="Network status"></div></div>
+  <div class="navlinks"><a href="#passport" class="hide-s">Passport</a><a href="#proof" class="hide-s">Live proof</a><a href="#how" class="hide-s">How it works</a><a href="#integrate" class="hide-s">Integrate</a><div class="pills" id="pills" aria-label="Network status"></div><button class="btn sm dark" id="navWallet" type="button">Connect wallet</button></div>
 </div></nav>
 
 <header class="wrap hero" id="top">
@@ -253,6 +276,23 @@
 
 <section class="band" id="passport">
   <div class="wrap">
+    <section class="card trybar" id="try">
+      <div class="trygrid">
+        <div>
+          <div class="label" style="margin:0 0 10px">Try it with your wallet <span class="aside">Base Sepolia</span></div>
+          <ol class="trysteps">
+            <li><b>Borrow 1.</b> A new wallet starts with a limit of 1.6.</li>
+            <li><b>Repay within 40 seconds</b>, so it counts as on time.</li>
+            <li><b>Watch your limit change on both chains</b>, right below, with a stopwatch on the callbacks.</li>
+          </ol>
+          <p class="muted" style="margin:10px 0 0;font-size:12.5px">Test units: the pools only keep accounts, so no tokens move. You need a little Base Sepolia ETH for gas. The page never holds a key.</p>
+        </div>
+        <div>
+          <div id="wbox"></div>
+          <div class="wlog" id="wlog" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
     <div class="band-head"><h2>Credit passport</h2><span class="muted" id="who"></span></div>
     <div id="out" aria-live="polite"></div>
     <div class="status" id="status"></div>
@@ -264,22 +304,11 @@
     <h2 class="io">Seconds from one chain to the other.</h2>
     <p class="io">The risk a shared credit record has to stop is a race: default on one chain, borrow on another before it hears. Here is how long that window is, read straight from the chains.</p>
     <div class="grid">
-      <section class="card c7">
+      <section class="card c12">
         <div class="label">One recorded loop <span class="aside" id="loopWho"></span></div>
         <div class="watch"><b id="loopWatch">–</b><span id="loopWatchSub">reading the chains…</span></div>
         <ul class="tl" id="loopTl"></ul>
         <div class="row" style="margin-top:16px"><button class="btn sm line" id="loopReplay" disabled>Replay</button><span class="muted" style="font-size:12.5px">Times are block timestamps, which have one-second resolution. Each chain keeps its own clock, so they can differ by about a second.</span></div>
-      </section>
-      <section class="card c5">
-        <div class="label">Try it with your wallet <span class="aside">Base Sepolia</span></div>
-        <ol class="muted" style="margin:0 0 14px;padding-left:20px;line-height:1.6">
-          <li><b style="color:var(--ink)">Borrow 1.</b> A new wallet starts with a limit of 1.6 on each main pool.</li>
-          <li><b style="color:var(--ink)">Repay within 40 seconds</b>, so it counts as on time.</li>
-          <li><b style="color:var(--ink)">Watch the limit change on both chains.</b> A stopwatch times the callbacks, and the passport above switches to your wallet.</li>
-        </ol>
-        <p class="muted" style="margin:0 0 16px;font-size:13px">Amounts are test units: the pools only keep accounts, so no tokens move. You need a little Base Sepolia ETH for gas.</p>
-        <div id="wbox"></div>
-        <div class="wlog" id="wlog" aria-live="polite"></div>
       </section>
       <section class="card c12" id="pools" style="scroll-margin-top:80px">
         <div class="label">Pools in the network <span class="aside">Read live from the registry on Lasna</span></div>
@@ -310,7 +339,7 @@
     </div>
     <div class="plug io">
       <div><b>Any lending pool can plug in, even after launch.</b> It inherits one contract, reports three kinds of loan event and reads one limit. Its share of every wallet's limit comes from a reserve, so total credit never exceeds the wallet's limit as the network grows, and a late joiner catches up on existing wallets with one sync.</div>
-      <a class="ghost" href="https://github.com/samuel025/catena/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
+      <a class="ghost" href="#integrate">Integration guide<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
     </div>
     <div class="rules">
       <div class="io"><b>Monotone by construction</b>More on-time repayments never lower a score. More late ones never raise it.</div>
@@ -320,12 +349,58 @@
   </div>
 </section>
 
+<section class="integrate" id="integrate">
+  <div class="wrap">
+    <h2 class="io">Plug a lending pool into Catena.</h2>
+    <p class="io">A pool keeps its own lending rules: collateral, terms, interest. To use Catena it inherits one contract, reports three kinds of loan event and reads one limit. A second, independently written pool joined the live network this way.</p>
+    <div class="isteps">
+      <div class="io"><div class="num">1</div><h3>Inherit the kit</h3>
+<pre><code>contract MyPool is CatenaCredit {
+  constructor(
+    IPayable proxy,
+    address catena,
+    uint256 starter
+  ) CatenaCredit(
+      proxy, catena, starter) {}
+}</code></pre>
+        <p><code>starter</code> comes from <code>starterFor(share)</code> on the Catena contract: the pool's share of the tier-0 limit.</p></div>
+      <div class="io" style="transition-delay:.08s"><div class="num">2</div><h3>Report and read</h3>
+<pre><code>_reportBorrowed(who, amount, dueAt);
+_reportRepaid(who, amount, late);
+_reportDefault(who); // blocks now
+
+uint256 l = unsecuredLimit(who);</code></pre>
+        <p>Borrowers also get <code>requestSync()</code> to fetch their current limit, for a pool that joined late or missed a callback.</p></div>
+      <div class="io" style="transition-delay:.16s"><div class="num">3</div><h3>Get admitted</h3>
+<pre><code>// on Lasna, by the operator
+addPool(chainId, pool,
+        shareBps, trusted);
+
+// on the pool's chain
+proxy.depositTo{value: gas}(pool);</code></pre>
+        <p>The share comes out of the unallocated reserve. Existing pools and limits are untouched.</p></div>
+    </div>
+    <div class="card irules io">
+      <div class="label">Why it stays safe as pools join</div>
+      <table><tbody>
+        <tr><td><b>Admission is curated</b></td><td>Pool events are trusted input. A pool that reported false repayments could raise a wallet's credit everywhere.</td></tr>
+        <tr><td><b>Credit source or consumer only</b></td><td>A new integration can lend against Catena limits without being able to change anyone's record.</td></tr>
+        <tr><td><b>Shares come only from the reserve</b></td><td>Installed limits never have to shrink when a pool joins, so total credit stays within the wallet's limit at every moment. A removed pool's share is never reissued.</td></tr>
+        <tr><td><b>Starter limit scales with the share</b></td><td>Otherwise every new pool would add a full starter limit for wallets with no history.</td></tr>
+        <tr><td><b>Syncs are rate-limited twice</b></td><td>Per wallet and per pool in the kit, and again on Lasna, because every event costs the reactive contract gas. A misbehaving pool can be removed.</td></tr>
+        <tr><td><b>A sync never changes a record</b></td><td>It only resends the current limit, so it can repair a missed callback but never roll anything back.</td></tr>
+      </tbody></table>
+      <p class="muted" style="margin:16px 0 0;font-size:13px">Checked by stateful invariant tests in which pools join and leave mid-run, and by a mutation check that breaks each of these rules. Next steps: coordinated rebalancing of shares between pools, sending raises only to pools a wallet uses, and graded trust per source. <a class="link" href="https://github.com/samuel025/catena/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Full guide and source</a>.</p>
+    </div>
+  </div>
+</section>
+
 <footer><div class="wrap">
   <div class="fgrid">
     <div><div class="fbrand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#111823"/><path d="M12 12.5a4.5 4.5 0 0 1 4.5-4.5H18v3h-1.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H18v3h1.5a4.5 4.5 0 0 0 0-9" fill="none" stroke="#ff5900" stroke-width="2.4" stroke-linecap="round"/></svg>Catena</div>
       <p class="fnote">A hackathon prototype on test networks. Scores come from a model trained on synthetic data and are not real credit assessments. Explanations are model sensitivities, not definitive reasons.</p></div>
     <div><h4>Contracts</h4><div id="flinks"></div></div>
-    <div><h4>Project</h4><a href="https://github.com/samuel025/catena" target="_blank" rel="noopener">Source code</a><a href="https://github.com/samuel025/catena/blob/main/docs/INTEGRATION.md" target="_blank" rel="noopener">Integration guide</a><a href="https://github.com/samuel025/catena/blob/main/model/model_card.md" target="_blank" rel="noopener">Model card</a><a href="https://github.com/samuel025/catena/blob/main/model/evaluation.md" target="_blank" rel="noopener">Model evaluation</a></div>
+    <div><h4>Project</h4><a href="https://github.com/samuel025/catena" target="_blank" rel="noopener">Source code</a><a href="#integrate">Integration guide</a><a href="https://github.com/samuel025/catena/blob/main/model/model_card.md" target="_blank" rel="noopener">Model card</a><a href="https://github.com/samuel025/catena/blob/main/model/evaluation.md" target="_blank" rel="noopener">Model evaluation</a></div>
     <div><h4>Networks</h4><a href="https://reactive.network" target="_blank" rel="noopener">Reactive Network</a><a href="https://sepolia.basescan.org" target="_blank" rel="noopener">Base Sepolia</a><a href="https://sepolia.uniscan.xyz" target="_blank" rel="noopener">Unichain Sepolia</a></div>
   </div>
   <div class="fine">Built for the Reactive Omni Buildathon, Reactive Meets AI track. MIT licensed.</div>
@@ -587,13 +662,26 @@
   const wlog = (html) => { $("wlog").innerHTML = html; };
   const errText = (e) => e?.code === "ACTION_REJECTED" || e?.code === 4001 ? "Cancelled in the wallet." : (e?.shortMessage || e?.reason || e?.message || String(e));
 
+  /** The nav button mirrors the wallet state: connect, or show the address and jump to the action bar. */
+  function renderNavWallet() {
+    const b = $("navWallet");
+    b.textContent = wal ? short(wal.addr, 4, 4) : "Connect wallet";
+    b.classList.toggle("line", !!wal); b.classList.toggle("dark", !wal);
+    b.title = wal ? "Your wallet: go to the borrow and repay buttons" : "Connect a wallet to borrow and repay on Base Sepolia";
+  }
+  $("navWallet").onclick = () => {
+    if (!window.ethereum) { $("try").scrollIntoView({ behavior: "smooth" }); return; }
+    if (wal) $("try").scrollIntoView({ behavior: "smooth" }); else connect();
+  };
+
   function renderWallet() {
+    renderNavWallet();
     if (!window.ethereum) {
-      $("wbox").innerHTML = `<div class="note">No browser wallet found. Install one, such as MetaMask, to try this. The recorded loop on the left is read live either way.</div>`;
+      $("wbox").innerHTML = `<div class="note" style="margin:0">No browser wallet found. Install one, such as MetaMask, to try this. The passport below and the recorded proof further down are read live either way.</div>`;
       return;
     }
     if (!wal) {
-      $("wbox").innerHTML = `<button class="btn dark" id="wconnect">Connect wallet</button>`;
+      $("wbox").innerHTML = `<button class="btn dark" id="wconnect">Connect wallet</button><p class="muted" style="margin:12px 0 0;font-size:13px">Your passport replaces the example below as soon as you connect.</p>`;
       $("wconnect").onclick = connect;
       return;
     }
@@ -606,10 +694,12 @@
     const owedTxt = s ? fmt(Number(s.owed / (UNIT / 100n)) / 100) : "…";
     const due = s && s.owed > 0n ? (now <= s.due ? `<b style="color:var(--ember)">${s.due - now} s left</b> to repay on time` : now <= defaultAt ? `overdue: a repayment now counts as late` : `overdue: a default can now be flagged`) : "nothing owed";
     $("wbox").innerHTML = `
-      <div class="kv" style="border-top:0;padding-top:0"><span>Wallet</span><span><a class="mono link" href="?w=${wal.addr}">${short(wal.addr)}</a> · <a href="#" class="link" id="wdisc">Disconnect</a></span></div>
-      <div class="kv"><span>Owed on Base</span><span>${owedTxt} · ${due}</span></div>
-      <div class="kv"><span>Borrow limit on Base</span><span>${s ? fmt(Number(s.limit / (UNIT / 100n)) / 100) : "…"}${s && s.version === 0 ? " (starter)" : ""}</span></div>
-      <div class="row" style="margin-top:14px">
+      <div class="wstats">
+        <span>Wallet <b class="mono">${short(wal.addr)}</b> · <a href="#" class="link" id="wdisc">Disconnect</a></span>
+        <span>Limit on Base <b>${s ? fmt(Number(s.limit / (UNIT / 100n)) / 100) : "…"}</b>${s && s.version === 0 ? " (starter)" : ""}</span>
+        <span>Owed <b>${owedTxt}</b> · ${due}</span>
+      </div>
+      <div class="row">
         <button class="btn sm" id="wborrow" ${canBorrow ? "" : "disabled"}>Borrow 1</button>
         <button class="btn sm dark" id="wrepay" ${canRepay ? "" : "disabled"}>${s && s.owed > 0n ? `Repay ${owedTxt}` : "Repay"}</button>
         <button class="btn sm line" id="wdefault" ${canDefault ? "" : "disabled"}>Default on this loan</button>
@@ -637,6 +727,8 @@
       load(wal.addr, false);
       renderWallet(); refreshWallet();
       clearInterval(wtimer); wtimer = setInterval(refreshWallet, 3000);
+      $("try").scrollIntoView({ behavior: "smooth" }); // the buttons, with your passport right below
+      toast("Connected. Borrow 1, then repay within 40 s.");
     } catch (e) { wlog(errText(e)); }
   }
 
@@ -661,6 +753,7 @@
     try { await window.ethereum.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }); } catch { /* not supported: forgetting locally is enough */ }
     clearInterval(wtimer); wal = null; wstate = null; wlog("Disconnected.");
     renderWallet();
+    if (CONFIG.examples?.length) load(CONFIG.examples[0].address, false, true);
   }
 
   async function act(kind) {
@@ -707,7 +800,7 @@
     } finally { clearInterval(tick); }
     wlog(line() + (got.base && got.unichain
       ? `. Times are block timestamps after the ${kind === "repay" ? "repayment" : "default"} on Base (one-second resolution, separate chain clocks).`
-      : ". Not both callbacks within two minutes; the network may be slow or the reactive contract may need funds. The passport above keeps updating."));
+      : ". Not both callbacks within two minutes; the network may be slow or the reactive contract may need funds. The passport below keeps updating."));
     toast(got.unichain ? `New limit on Unichain ${got.unichain.ts - T0} s after the ${kind === "repay" ? "repayment" : "default"}` : "Still waiting for a callback");
   }
 
