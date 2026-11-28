@@ -28,7 +28,7 @@ contract FundsTest is Test {
         vm.etch(proxy, address(new MockBiller()).code);
         vm.etch(SYS, address(new MockBiller()).code);
         r = new CatenaReactive(60);
-        pool = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
+        pool = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, 2 ether);
     }
 
     function test_poolCannotCoverDebtWithoutFundsAndNothingElseBreaks() public {

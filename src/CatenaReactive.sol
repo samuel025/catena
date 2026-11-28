@@ -7,12 +7,22 @@ import { AbstractReactive } from "@reactive/src/base/AbstractReactive.sol";
 import { Mlp } from "./Mlp.sol";
 
 /// @title CatenaReactive
-/// @notice Watches loan events on every pool chain, keeps one passport per borrower, scores it,
-///         and sets per-chain quotas by callback. The tier comes from the fixed-point MLP in `Mlp.sol`;
-///         a default and the slow-climb period are hard rules outside the model.
+/// @notice Watches loan events from every registered pool, keeps one passport per borrower, scores it, and sets each
+///         pool's quota by callback. The tier comes from the fixed-point MLP in `Mlp.sol`; a default and the slow-climb
+///         period are hard rules outside the model.
+///
+///         Pool registry. Pools join with `addPool` at any time (owner-curated, because pool events are trusted input).
+///         Each pool gets a fixed share of a borrower's total limit, and shares can only be taken from the unallocated
+///         reserve: an installed quota never has to shrink when a pool joins, so total exposure across pools stays
+///         within the tier limit at every moment. A removed pool keeps its share (it may still hold quotas it was sent).
+///         A pool is either a trusted credit source (its events change scores) or consumer-only (it receives quotas
+///         and may request syncs, but cannot change anyone's record).
 contract CatenaReactive is AbstractReactive {
     error NotOwner();
-    error PoolsAlreadySet();
+    error ZeroShare();
+    error ShareTooLarge(uint16 available);
+    error PoolExists();
+    error NoSuchPool();
 
     uint64 internal constant CALLBACK_GAS = 300_000;
     uint256 internal constant HISTORY_WINDOW = 1 days;
@@ -21,6 +31,10 @@ contract CatenaReactive is AbstractReactive {
     uint256 internal constant BORROWED_TOPIC0 = uint256(keccak256("Borrowed(address,uint256,uint256)"));
     uint256 internal constant REPAID_TOPIC0 = uint256(keccak256("Repaid(address,uint256,bool)"));
     uint256 internal constant DEFAULTED_TOPIC0 = uint256(keccak256("Defaulted(address)"));
+    uint256 internal constant SYNC_TOPIC0 = uint256(keccak256("SyncRequested(address)"));
+    uint16 public constant MAX_BPS = 10_000;
+    /// @notice Reactive-side guard: at most one sync callback per borrower per pool per cooldown, whatever the pool sends.
+    uint256 public constant SYNC_COOLDOWN = 10 minutes;
 
     struct Passport {
         uint32 onTime;
@@ -38,6 +52,10 @@ contract CatenaReactive is AbstractReactive {
     }
 
     event Scored(address indexed borrower, uint16 score, uint8 tier, uint64 version);
+    event PoolAdded(uint256 indexed id, uint256 chainId, address pool, uint16 shareBps, bool trusted);
+    event PoolRemoved(uint256 indexed id);
+    event TrustChanged(uint256 indexed id, bool trusted);
+    event Synced(address indexed borrower, uint256 indexed poolId, uint64 version);
 
     /// @notice Why the tier changed. Feature ids: 0 on_time, 1 late_ratio, 2 consistency, 3 debt_ratio,
     ///         4 history, 5 recency, NO_REASON none, REASON_DEFAULT the hard default rule.
@@ -60,9 +78,18 @@ contract CatenaReactive is AbstractReactive {
     address public immutable owner;
     /// @notice Minimum seconds between tier raises for one borrower (cuts are immediate).
     uint256 public immutable raisePeriod;
-    uint256[] public poolChains;
-    mapping(uint256 => address) public poolOf; // chainId => pool
-    bool public poolsSet;
+    struct Pool {
+        uint256 chainId;
+        address pool;
+        uint16 shareBps;  // fixed at admission
+        bool trusted;     // events change scores; otherwise consumer-only
+        bool active;      // false after removal: no events, no callbacks
+    }
+    Pool[] public pools;
+    mapping(bytes32 => uint256) public poolIndex; // keccak(chainId, pool) => id + 1
+    /// @notice Shares handed out so far, active or removed. Never decreases, so the reserve cannot be issued twice.
+    uint16 public allocatedBps;
+    mapping(address => mapping(uint256 => uint256)) public lastSyncAt; // borrower => pool id => timestamp
 
     mapping(address => Passport) public passports;
     mapping(bytes32 => bool) public seen; // dedup: chainId, txHash, logIndex
@@ -79,17 +106,68 @@ contract CatenaReactive is AbstractReactive {
         return passports[borrower].tier;
     }
 
-    /// @notice Set pools once (after they are deployed with this contract as callback sender) and subscribe.
-    function setPools(uint256[] calldata chainIds, address[] calldata pools) external {
+    modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
-        if (poolsSet) revert PoolsAlreadySet();
-        poolsSet = true;
-        for (uint256 i; i < chainIds.length; ++i) {
-            poolChains.push(chainIds[i]);
-            poolOf[chainIds[i]] = pools[i];
-            SYSTEM.subscribe(chainIds[i], pools[i], BORROWED_TOPIC0, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-            SYSTEM.subscribe(chainIds[i], pools[i], REPAID_TOPIC0, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-            SYSTEM.subscribe(chainIds[i], pools[i], DEFAULTED_TOPIC0, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        _;
+    }
+
+    function _key(uint256 chainId, address pool) internal pure returns (bytes32) {
+        return keccak256(abi.encode(chainId, pool));
+    }
+
+    function poolCount() external view returns (uint256) {
+        return pools.length;
+    }
+
+    /// @notice Unallocated share of every borrower's limit, available to future pools.
+    function reserveBps() external view returns (uint16) {
+        return MAX_BPS - allocatedBps;
+    }
+
+    /// @notice The STARTER_QUOTA a pool with this share must be deployed with, so that starter exposure across all pools
+    ///         stays within the tier-0 limit. The operator checks it before admitting a pool.
+    function starterFor(uint16 shareBps) public view returns (uint256) {
+        return tierLimit[0] * shareBps / MAX_BPS;
+    }
+
+    /// @notice Admit a pool (deployed with this contract as callback sender) and subscribe to its events. The share comes
+    ///         out of the unallocated reserve. Wallets the pool has not heard about start at its starter quota there and
+    ///         can call the pool's `requestSync` to receive their current quota.
+    function addPool(uint256 chainId, address pool, uint16 shareBps, bool trusted) external onlyOwner returns (uint256 id) {
+        if (shareBps == 0 || pool == address(0)) revert ZeroShare();
+        if (shareBps > MAX_BPS - allocatedBps) revert ShareTooLarge(MAX_BPS - allocatedBps);
+        bytes32 k = _key(chainId, pool);
+        if (poolIndex[k] != 0) revert PoolExists();
+        allocatedBps += shareBps;
+        pools.push(Pool(chainId, pool, shareBps, trusted, true));
+        id = pools.length - 1;
+        poolIndex[k] = id + 1;
+        _subscription(chainId, pool, true);
+        emit PoolAdded(id, chainId, pool, shareBps, trusted);
+    }
+
+    /// @notice Stop listening to a pool and stop sending it callbacks (a misbehaving or spamming integration). Its share is
+    ///         not returned to the reserve, because the pool may still hold quotas it was sent.
+    function removePool(uint256 id) external onlyOwner {
+        if (id >= pools.length || !pools[id].active) revert NoSuchPool();
+        Pool storage pl = pools[id];
+        pl.active = false;
+        _subscription(pl.chainId, pl.pool, false);
+        emit PoolRemoved(id);
+    }
+
+    /// @notice Promote a consumer-only pool to a trusted credit source, or demote one whose reporting is in doubt.
+    function setTrusted(uint256 id, bool trusted) external onlyOwner {
+        if (id >= pools.length || !pools[id].active) revert NoSuchPool();
+        pools[id].trusted = trusted;
+        emit TrustChanged(id, trusted);
+    }
+
+    function _subscription(uint256 chainId, address pool, bool on) internal {
+        uint256[4] memory topics = [BORROWED_TOPIC0, REPAID_TOPIC0, DEFAULTED_TOPIC0, SYNC_TOPIC0];
+        for (uint256 i; i < 4; ++i) {
+            if (on) SYSTEM.subscribe(chainId, pool, topics[i], REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+            else SYSTEM.unsubscribe(chainId, pool, topics[i], REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         }
     }
 
@@ -100,13 +178,20 @@ contract CatenaReactive is AbstractReactive {
 
     /// @inheritdoc IReactive
     function react(LogRecord memory log_) external onlySystem {
-        // Only act on events from the registered pool on that chain. Never revert as a filter.
-        if (poolOf[log_.chainId] != log_.contractAddress || log_.contractAddress == address(0)) return;
+        // Only act on events from an active registered pool. Never revert as a filter.
+        uint256 idx = poolIndex[_key(log_.chainId, log_.contractAddress)];
+        if (idx == 0 || !pools[idx - 1].active) return;
         bytes32 key = keccak256(abi.encode(log_.chainId, log_.txHash, log_.logIndex));
         if (seen[key]) return;
         seen[key] = true;
 
         address borrower = address(uint160(log_.topic1));
+        if (log_.topic0 == SYNC_TOPIC0) {
+            _sync(borrower, idx - 1);
+            return;
+        }
+        if (!pools[idx - 1].trusted) return; // consumer-only pools cannot change anyone's record
+
         Passport storage p = passports[borrower];
         if (p.firstSeen == 0) p.firstSeen = uint64(block.timestamp);
 
@@ -210,26 +295,47 @@ contract CatenaReactive is AbstractReactive {
         while (v != 0) { c += v & 1; v >>= 1; }
     }
 
+    /// @notice The quota a pool should hold for a borrower now: its share of the tier limit, zero after a default.
+    function quotaFor(address borrower, uint256 poolId) public view returns (uint256) {
+        Passport storage p = passports[borrower];
+        return p.defaulted ? 0 : tierLimit[p.tier] * pools[poolId].shareBps / MAX_BPS;
+    }
+
     function _pushQuotas(address borrower, Passport storage p) internal {
-        uint256 n = poolChains.length;
-        uint256 quotaEach = p.defaulted ? 0 : tierLimit[p.tier] / n;
+        uint256 n = pools.length;
         for (uint256 i; i < n; ++i) {
-            uint256 chainId = poolChains[i];
-            bytes memory payload = abi.encodeWithSignature(
-                "setQuota(address,address,uint256,uint64)",
-                address(0), // replaced by the proxy with this contract's address
-                borrower,
-                quotaEach,
-                p.version
-            );
-            SYSTEM.requestCallbackV_1_0(
-                ISystemContract.CallbackConfiguration_V_1_0({
-                    chainId: chainId,
-                    recipient: poolOf[chainId],
-                    gasLimit: CALLBACK_GAS,
-                    payload: payload
-                })
-            );
+            if (pools[i].active) _callback(borrower, i, p.version);
         }
+    }
+
+    /// @dev Resend the current quota to one pool. Nothing to send before the first score (the pool uses its starter quota).
+    ///      The pool ignores it if it already has this version, so a sync can repair a missed callback but never roll back.
+    function _sync(address borrower, uint256 poolId) internal {
+        Passport storage p = passports[borrower];
+        if (p.version == 0) return;
+        uint256 last = lastSyncAt[borrower][poolId];
+        if (last != 0 && block.timestamp < last + SYNC_COOLDOWN) return;
+        lastSyncAt[borrower][poolId] = block.timestamp;
+        _callback(borrower, poolId, p.version);
+        emit Synced(borrower, poolId, p.version);
+    }
+
+    function _callback(address borrower, uint256 poolId, uint64 version) internal {
+        Pool storage pl = pools[poolId];
+        bytes memory payload = abi.encodeWithSignature(
+            "setQuota(address,address,uint256,uint64)",
+            address(0), // replaced by the proxy with this contract's address
+            borrower,
+            quotaFor(borrower, poolId),
+            version
+        );
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: pl.chainId,
+                recipient: pl.pool,
+                gasLimit: CALLBACK_GAS,
+                payload: payload
+            })
+        );
     }
 }

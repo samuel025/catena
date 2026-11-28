@@ -7,6 +7,9 @@ const REACTIVE_ABI = [
   "function reasons(address) view returns (uint8 helped,uint8 hurt,int16 helpedDelta,int16 hurtDelta,bool set)",
   "function tierLimit(uint256) view returns (uint256)",
   "event Scored(address indexed borrower,uint16 score,uint8 tier,uint64 version)",
+  "function poolCount() view returns (uint256)",
+  "function pools(uint256) view returns (uint256 chainId,address pool,uint16 shareBps,bool trusted,bool active)",
+  "function reserveBps() view returns (uint16)",
 ];
 const POOL_ABI = [
   "function quotaOf(address) view returns (uint256)",
@@ -154,5 +157,15 @@ export function makeReader(ethers, cfg) {
     return null;
   }
 
-  return { readWallet, recentScores, heads, traceLoop, poolState, quotaSetAfter, providers, blockTime };
+  /** The live pool registry: every admitted pool with its share and role, and the unallocated reserve. */
+  async function registry() {
+    const [n, reserve] = await Promise.all([reactive.poolCount(), reactive.reserveBps()]);
+    const rows = await Promise.all(Array.from({ length: Number(n) }, (_, i) => reactive.pools(i)));
+    return {
+      reserveBps: Number(reserve),
+      pools: rows.map((p, id) => ({ id, chainId: Number(p.chainId), address: p.pool, shareBps: Number(p.shareBps), trusted: p.trusted, active: p.active })),
+    };
+  }
+
+  return { readWallet, recentScores, heads, traceLoop, poolState, quotaSetAfter, registry, providers, blockTime };
 }

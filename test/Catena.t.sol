@@ -6,6 +6,7 @@ import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
 import { IReactive } from "@reactive/src/interfaces/IReactive.sol";
 import { ISystemContract } from "@reactive/src/interfaces/ISystemContract.sol";
 import { CatenaPool } from "../src/CatenaPool.sol";
+import { CatenaCredit } from "../src/CatenaCredit.sol";
 import { CatenaReactive } from "../src/CatenaReactive.sol";
 
 /// Stand-in for the Reactive system contract: records subscriptions and callback requests.
@@ -14,6 +15,7 @@ contract MockSystem {
     Req[] public reqs;
     uint256 public subs;
     function subscribe(uint256, address, uint256, uint256, uint256, uint256) external { subs++; }
+    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external { subs--; }
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory c) external {
         reqs.push(Req(c.chainId, c.recipient, c.payload));
     }
@@ -37,13 +39,11 @@ contract CatenaTest is Test {
     function setUp() public {
         vm.etch(SYS, address(new MockSystem()).code);
         r = new CatenaReactive(60);
-        poolBase = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
-        poolUni = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
-        uint256[] memory ids = new uint256[](2);
-        ids[0] = BASE; ids[1] = UNI;
-        address[] memory pools = new address[](2);
-        pools[0] = address(poolBase); pools[1] = address(poolUni);
-        r.setPools(ids, pools);
+        // Two trusted pools with half the limit each: the same per-chain numbers as a fixed two-chain split.
+        poolBase = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, 2 ether);
+        poolUni = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, 2 ether);
+        r.addPool(BASE, address(poolBase), 5000, true);
+        r.addPool(UNI, address(poolUni), 5000, true);
     }
 
     // ---- helpers ----
@@ -73,8 +73,8 @@ contract CatenaTest is Test {
     }
 
     // ---- reactive ----
-    function test_subscribesToThreeEventsPerPool() public view {
-        assertEq(MockSystem(SYS).subs(), 6);
+    function test_subscribesToFourEventsPerPool() public view {
+        assertEq(MockSystem(SYS).subs(), 8);
     }
 
     function test_onlySystemCanReact() public {
@@ -155,7 +155,7 @@ contract CatenaTest is Test {
     }
 
     function test_borrowRespectsQuotaAndCollateralOnlyRejects() public {
-        CatenaPool co = new CatenaPool(IPayable(proxy), address(r), true, 1 hours, 10 minutes);
+        CatenaPool co = new CatenaPool(IPayable(proxy), address(r), true, 1 hours, 10 minutes, 2 ether);
         vm.prank(proxy);
         poolUni.setQuota(address(r), ada, 10 ether, 1);
         vm.startPrank(ada);
@@ -174,7 +174,7 @@ contract CatenaTest is Test {
         poolBase.borrow(5 ether);
         vm.warp(block.timestamp + 2 hours);
         vm.expectEmit(true, false, false, true);
-        emit CatenaPool.Repaid(ada, 5 ether, true);
+        emit CatenaCredit.Repaid(ada, 5 ether, true);
         poolBase.repay(5 ether);
         vm.stopPrank();
     }

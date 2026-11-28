@@ -22,11 +22,14 @@ forge build --build-info
 | Contract | Arguments |
 |---|---|
 | `CatenaReactive` | `raisePeriod = 15` |
-| `CatenaPool` (Base Sepolia) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15` |
-| `CatenaPool` (Unichain Sepolia) | `callbackProxy = 0x775c9B990ADe401060B78D0e98684eEf8d2466C1`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15` |
-| `CatenaPool` (Unichain Sepolia, collateral-only) | same as the Unichain pool with `collateralOnly = true` |
+| `CatenaPool` (Base Sepolia) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15`, `starterQuota = 1.6e18` (`starterFor(4000)`) |
+| `CatenaPool` (Unichain Sepolia) | `callbackProxy = 0x775c9B990ADe401060B78D0e98684eEf8d2466C1`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15`, `starterQuota = 1.6e18` |
+| `CatenaPool` (Unichain Sepolia, collateral-only) | same as the Unichain pool with `collateralOnly = true`, `starterQuota = 0` |
+| `CreditLinePool` (Base Sepolia, admitted later) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `term = 40`, `starterQuota = 0.8e18` (`starterFor(2000)`) |
 
-`script/deploy.sh` performs the deployment in the required order (reactive first, then pools, then `setPools`, then funding).
+Registry calls on `CatenaReactive`: `addPool(84532, <Base pool>, 4000, true)`, `addPool(1301, <Unichain pool>, 4000, true)`,
+then later `addPool(84532, <CreditLinePool>, 2000, true)`. `script/deploy.sh` performs the deployment in the required order
+(reactive first, then pools, then `addPool`, then funding); `script/add_pool.sh` admits a pool later.
 The current addresses are in `deployments.env`, and the values can be read back from each contract (`raisePeriod()`,
 `LOAN_PERIOD()`, `GRACE()`, `collateralOnly()`, `_SERVICE_PROVIDER()`, `_CALLBACK_SENDER()`).
 
@@ -50,11 +53,13 @@ that differ. Each pool's runtime code embeds immutables (`_SERVICE_PROVIDER`, `_
 - **Next step if time allows**: ask the Reactive team whether they have a manual verification route.
 
 ## On-chain runtime code hashes (`cast codehash`)
-| Contract | Code hash |
-|---|---|
-| CatenaReactive (Lasna) | `0xd1f91338d147aecff7e173a890a064825537a7e92e7944c65205160aff5ed68b` |
-| CatenaPool (Base Sepolia) | `0x66625c7f5393ac3b4553c5a2e1326321573a7d553e8cfaea9caaa798ce38bbc5` |
-| CatenaPool (Unichain Sepolia) | `0x8993ca04bdcc10880c85b2a67732d3d7efeef40250ca4cdce7b9599023fbc9ae` |
+| Contract | Address | Code hash |
+|---|---|---|
+| CatenaReactive (Lasna) | `0xd5CbF44a663D8aa2fD787bf9996119E66C2F6114` | `0x073175dc388bd75dc5c17bc4f60277af74630607c6029776af13a47cb679e867` |
+| CatenaPool (Base Sepolia) | `0x97D9fF6fdC9446A4eE582F7bFce45847990ab8D5` | `0xd7b8542d8fd285c10b6382c8c9477c7485f10a0becaaf00d346ea1d4ccd9fd96` |
+| CatenaPool (Unichain Sepolia) | `0x94B90b811A67d8DB931c97581164CDbE9763c707` | `0xa941951ca3d2b5d6b7d0e5a4f71c01009c1c8afef17f2207f80b883954bc95e5` |
+| CreditLinePool (Base Sepolia) | `0x9E17A290bCFbd1Aedd0AfAF096d085745d160E27` | `0x0d5d3720c378da35df5d6b97245fdb1fae6d1ddd4d3367eb210badfdd8a0d7df` |
 
-The pools differ by hash because immutables (proxy address, reactive sender, timers) are embedded in the runtime code, so a
-local build matches only after masking them. This is evidence for a reviewer, not verification.
+The pools differ by hash because immutables (proxy address, reactive sender, timers, starter quota) are embedded in the
+runtime code, so a local build matches only after masking them. This is evidence for a reviewer, not verification. The
+previous deployment (fixed two-pool `setPools`, before the registry) is archived in `deployments.v7-before-registry.env`.

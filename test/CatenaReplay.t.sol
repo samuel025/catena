@@ -20,11 +20,7 @@ contract CatenaReplayTest is Test {
     function setUp() public {
         vm.etch(SYS, address(new MockSystem()).code);
         r = new CatenaReactive(60);
-        uint256[] memory ids = new uint256[](1);
-        ids[0] = BASE;
-        address[] memory pools = new address[](1);
-        pools[0] = pool;
-        r.setPools(ids, pools);
+        r.addPool(BASE, pool, 10_000, true);
     }
 
     function _event(address borrower, uint256 kind, uint256 amtE17, bool late) internal {

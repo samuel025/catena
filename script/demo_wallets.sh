@@ -9,9 +9,9 @@ tx() { cast send "$@" 2>&1 | grep -E "^transactionHash" | awk '{print $2}'; }
 echo "=== Thin-file wallet: two repayments seconds apart, but only one tier per period"
 new_wallet THIN
 v0=$(version_of "$BASE_SEPOLIA_RPC" "$POOL_BASE" "$THIN_ADDR")
-echo "borrow 2   $(tx "$POOL_BASE" 'borrow(uint256)' 2000000000000000000 --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$THIN_KEY")"
-echo "repay 1    $(tx "$POOL_BASE" 'repay(uint256)' 1000000000000000000 --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$THIN_KEY")"
-echo "repay 1    $(tx "$POOL_BASE" 'repay(uint256)' 1000000000000000000 --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$THIN_KEY")"
+echo "borrow 1.5 $(tx "$POOL_BASE" 'borrow(uint256)' 1500000000000000000 --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$THIN_KEY")"
+echo "repay 0.75 $(tx "$POOL_BASE" 'repay(uint256)' 750000000000000000 --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$THIN_KEY")"
+echo "repay 0.75 $(tx "$POOL_BASE" 'repay(uint256)' 750000000000000000 --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$THIN_KEY")"
 wait_version "$BASE_SEPOLIA_RPC" "$POOL_BASE" "$THIN_ADDR" $((v0+2)); wait_version "$UNICHAIN_SEPOLIA_RPC" "$POOL_UNI" "$THIN_ADDR" $((v0+2))
 show "$THIN_ADDR" "after two quick repayments (model may qualify for tier 2, held at 1 by the period rule)"
 

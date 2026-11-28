@@ -258,13 +258,26 @@
       <section class="card c5">
         <div class="label">Try it with your wallet <span class="aside">Base Sepolia</span></div>
         <ol class="muted" style="margin:0 0 14px;padding-left:20px;line-height:1.6">
-          <li><b style="color:var(--ink)">Borrow 1.</b> A new wallet starts with a limit of 2 on each chain.</li>
+          <li><b style="color:var(--ink)">Borrow 1.</b> A new wallet starts with a limit of 1.6 on each main pool.</li>
           <li><b style="color:var(--ink)">Repay within 40 seconds</b>, so it counts as on time.</li>
           <li><b style="color:var(--ink)">Watch the limit change on both chains.</b> A stopwatch times the callbacks, and the passport above switches to your wallet.</li>
         </ol>
         <p class="muted" style="margin:0 0 16px;font-size:13px">Amounts are test units: the pools only keep accounts, so no tokens move. You need a little Base Sepolia ETH for gas.</p>
         <div id="wbox"></div>
         <div class="wlog" id="wlog" aria-live="polite"></div>
+      </section>
+      <section class="card c12">
+        <div class="label">Pools in the network <span class="aside">Read live from the registry on Lasna</span></div>
+        <div class="grid" style="gap:28px">
+          <div class="c5" style="min-width:0">
+            <p class="muted" style="margin:0 0 12px">Any lending pool can join by inheriting one contract. Each gets a fixed share of every wallet's limit, taken from an unallocated reserve, so total credit never exceeds the wallet's limit as the network grows.</p>
+            <div id="registry" class="muted">Reading the registry…</div>
+          </div>
+          <div class="c7" style="min-width:0">
+            <div class="watch" style="margin-bottom:8px"><b id="joinWatch" style="font-size:44px">–</b><span id="joinSub">reading the chains…</span></div>
+            <ul class="tl" id="joinTl"></ul>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -302,9 +315,9 @@
 
 <script type="module">
   import { ethers } from "https://esm.sh/ethers@6.13.4";
-  import { CONFIG } from "./config.js?v=2";
-  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=2";
-  import { LOOP } from "./loop.js?v=2";
+  import { CONFIG } from "./config.js?v=3";
+  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=3";
+  import { LOOP, JOIN } from "./loop.js?v=3";
 
   const reader = makeReader(ethers, CONFIG);
   const $ = (id) => document.getElementById(id);
@@ -487,12 +500,14 @@
   // ---------- live proof: one recorded loop, read from the chains
   const CHAIN = { base: "Base Sepolia", unichain: "Unichain Sepolia", lasna: "Reactive Lasna" };
   const txLink = (chain, tx, text) => `<a class="mono link" href="${CONFIG.chains[chain].explorer}tx/${tx}" target="_blank" rel="noopener">${text || short(tx, 6, 4)}</a>`;
-  const dtText = (r) => r.origin ? "0 s" : r.dt < 0 && r.chain !== "lasna" ? `${-r.dt} s before` : r.dt <= 0 ? "≈ 0 s" : `+${r.dt} s`;
+  const ago = (s) => (s < 120 ? `${s} s` : s < 7200 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`);
+  // Small negative offsets on Lasna are clock skew between chains (≈ 0 s); anything earlier really happened before.
+  const dtText = (r) => r.origin ? "0 s" : r.dt < -2 || (r.dt < 0 && r.chain !== "lasna") ? `${ago(-r.dt)} before` : r.dt <= 0 ? "≈ 0 s" : `+${r.dt} s`;
   let loopRows = null, loopRun = 0;
 
   function paintLoop(t) {
     $("loopTl").innerHTML = loopRows.map((r) => {
-      const state = (r.dt < 0 && r.chain !== "lasna") || r.origin ? "on" : t === null ? "off" : t >= Math.max(r.dt, 0) ? (r.dt === loopEnd() ? "hit" : "on") : "off";
+      const state = (r.dt < 0 && (r.chain !== "lasna" || r.dt < -2)) || r.origin ? "on" : t === null ? "off" : t >= Math.max(r.dt, 0) ? (r.dt === loopEnd() ? "hit" : "on") : "off";
       return `<li class="${state}"><i class="mk"></i><div><b>${r.label}</b><small>${CHAIN[r.chain]} · block ${r.block.toLocaleString()} · ${txLink(r.chain, r.tx)}${r.ok ? "" : " · failed"}</small><small>${r.sub}</small></div><div class="t">${dtText(r)}</div></li>`;
     }).join("");
   }
@@ -519,6 +534,30 @@
     seen.observe($("loopTl"));
   }).catch((e) => { $("loopWatchSub").textContent = "Could not read the recorded loop (" + (e.shortMessage || e.message) + ")."; });
   $("loopReplay").onclick = playLoop;
+
+  // ---------- pools in the network: live registry and the recorded late-joiner sync
+  const CHAIN_OF_ID = { 84532: "base", 1301: "unichain" };
+  const knownPool = (addr) => {
+    const a = addr.toLowerCase();
+    if (a === CONFIG.chains.base.pool.toLowerCase() || a === CONFIG.chains.unichain.pool.toLowerCase()) return "CatenaPool";
+    const x = (CONFIG.extraPools || []).find((p) => p.address.toLowerCase() === a);
+    return x ? x.name : "Pool";
+  };
+  reader.registry().then((reg) => {
+    const row = (p) => {
+      const ch = CHAIN_OF_ID[p.chainId];
+      const link = ch ? `<a class="mono link" href="${CONFIG.chains[ch].explorer}address/${p.address}" target="_blank" rel="noopener">${short(p.address)}</a>` : `<span class="mono">${short(p.address)}</span>`;
+      return `<tr><td>${knownPool(p.address)}<span style="display:block;font-size:12px;color:var(--pewter)">${ch ? CONFIG.chains[ch].name : "chain " + p.chainId} · ${link}</span></td><td class="num">${p.shareBps / 100}%</td><td>${!p.active ? "removed" : p.trusted ? "credit source" : "consumer only"}</td></tr>`;
+    };
+    $("registry").innerHTML = `<table><thead><tr><th>Pool</th><th>Share</th><th>Role</th></tr></thead><tbody>${reg.pools.map(row).join("")}
+      <tr><td style="color:var(--pewter)">Unallocated reserve</td><td class="num">${reg.reserveBps / 100}%</td><td style="color:var(--pewter)">for future pools</td></tr></tbody></table>`;
+  }).catch((e) => { $("registry").textContent = "Could not read the registry (" + (e.shortMessage || e.message) + ")."; });
+  reader.traceLoop(JOIN).then((rows) => {
+    const end = Math.max(...rows.map((r) => r.dt));
+    $("joinWatch").textContent = `${end} s`;
+    $("joinSub").textContent = "for a pool that joined later to catch up on an existing wallet";
+    $("joinTl").innerHTML = rows.map((r) => `<li class="${r.dt === end ? "hit" : "on"}"><i class="mk"></i><div><b>${r.label}</b><small>${CHAIN[r.chain]} · block ${r.block.toLocaleString()} · ${txLink(r.chain, r.tx)}</small><small>${r.sub}</small></div><div class="t">${dtText(r)}</div></li>`).join("");
+  }).catch((e) => { $("joinSub").textContent = "Could not read the recorded sync (" + (e.shortMessage || e.message) + ")."; });
 
   // ---------- try it with your wallet (Base Sepolia). The page never holds a key: every write is signed in the wallet.
   const BASE_HEX = "0x14a34"; // 84532
