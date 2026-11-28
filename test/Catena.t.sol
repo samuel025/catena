@@ -2,6 +2,7 @@
 pragma solidity ^0.8.29;
 
 import { Test } from "forge-std/Test.sol";
+import { Vm } from "forge-std/Vm.sol";
 import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
 import { IReactive } from "@reactive/src/interfaces/IReactive.sol";
 import { ISystemContract } from "@reactive/src/interfaces/ISystemContract.sol";
@@ -11,17 +12,35 @@ import { CatenaReactive } from "../src/CatenaReactive.sol";
 
 /// Stand-in for the Reactive system contract: records subscriptions and callback requests.
 contract MockSystem {
-    struct Req { uint256 chainId; address recipient; bytes payload; }
+    struct Req { uint256 chainId; address recipient; uint64 gasLimit; bytes payload; }
     Req[] public reqs;
     uint256 public subs;
     function subscribe(uint256, address, uint256, uint256, uint256, uint256) external { subs++; }
     function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external { subs--; }
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory c) external {
-        reqs.push(Req(c.chainId, c.recipient, c.payload));
+        reqs.push(Req(c.chainId, c.recipient, c.gasLimit, c.payload));
     }
     function debt(address) external pure returns (uint256) { return 0; }
     function n() external view returns (uint256) { return reqs.length; }
+    function clear() external { delete reqs; }
     function get(uint256 i) external view returns (Req memory) { return reqs[i]; }
+}
+
+/// Deliver every pending callback the way the network would (the proxy injects the reactive address as the first
+/// argument), then clear the queue. Used to settle admission configurations before a test counts quota callbacks.
+function settle(address sys, address proxy, address reactive) {
+    Vm vm_ = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    MockSystem m = MockSystem(sys);
+    for (uint256 i; i < m.n(); ++i) {
+        MockSystem.Req memory q = m.get(i);
+        bytes memory p = q.payload;
+        bytes32 word = bytes32(uint256(uint160(reactive)));
+        assembly { mstore(add(p, 36), word) } // first argument after the 4-byte selector
+        vm_.prank(proxy);
+        (bool ok,) = q.recipient.call(p);
+        require(ok, "settle: callback reverted");
+    }
+    m.clear();
 }
 
 contract CatenaTest is Test {
@@ -40,10 +59,11 @@ contract CatenaTest is Test {
         vm.etch(SYS, address(new MockSystem()).code);
         r = new CatenaReactive(60);
         // Two trusted pools with half the limit each: the same per-chain numbers as a fixed two-chain split.
-        poolBase = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, 2 ether);
-        poolUni = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, 2 ether);
+        poolBase = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
+        poolUni = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
         r.addPool(BASE, address(poolBase), 5000, true);
         r.addPool(UNI, address(poolUni), 5000, true);
+        settle(SYS, proxy, address(r)); // deliver the admission configurations (starter quota 2 each), then start clean
     }
 
     // ---- helpers ----
@@ -155,7 +175,7 @@ contract CatenaTest is Test {
     }
 
     function test_borrowRespectsQuotaAndCollateralOnlyRejects() public {
-        CatenaPool co = new CatenaPool(IPayable(proxy), address(r), true, 1 hours, 10 minutes, 2 ether);
+        CatenaPool co = new CatenaPool(IPayable(proxy), address(r), true, 1 hours, 10 minutes);
         vm.prank(proxy);
         poolUni.setQuota(address(r), ada, 10 ether, 1);
         vm.startPrank(ada);

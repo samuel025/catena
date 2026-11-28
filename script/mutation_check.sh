@@ -11,7 +11,13 @@ cp -r src test foundry.toml "$WORK"/; ln -s "$ROOT/lib" "$WORK/lib"; mkdir -p "$
 # file # exact text # replacement # what the mutation breaks   ('#' separates fields; patterns may contain '|')
 MUTANTS=(
   "src/CatenaCredit.sol#if (version <= scoreVersion[borrower]) return;#// mutated#stale callbacks overwrite newer quotas"
-  "src/CatenaCredit.sol#return defaultFlagged[borrower] ? 0 : quotaOf(borrower);#return quotaOf(borrower);#a local default flag no longer removes unsecured credit"
+  "src/CatenaCredit.sol#if (paused || defaultFlagged[borrower]) return 0;#if (paused) return 0;#a local default flag no longer removes unsecured credit"
+  "src/CatenaCredit.sol#if (paused || defaultFlagged[borrower]) return 0;#if (defaultFlagged[borrower]) return 0;#a paused (removed) pool keeps lending unsecured"
+  "src/CatenaCredit.sol#if (version <= configVersion) return;#// mutated#a delayed configuration can un-pause a removed pool"
+  "src/CatenaReactive.sol#if (pools.length >= MAX_POOLS) revert TooManyPools();#// mutated#more pools than the gas limit allows can be admitted"
+  "src/CatenaReactive.sol#_sendConfig(id, 0, true); // pause#// mutated#removing a pool does not pause it"
+  "src/CatenaReactive.sol#_sendConfig(id, starterFor(shareBps), false);#_sendConfig(id, tierLimit[0], false);#a new pool gets the whole tier-0 limit as its starter"
+  "src/CatenaReactive.sol#uint64 internal constant CONFIG_GAS = 300_000;#uint64 internal constant CONFIG_GAS = 100_000;#configuration callbacks ask for too little gas and are never relayed"
   "src/CatenaPool.sol#if (defaultFlagged[borrower] && owed[borrower] > 0) return 0;#// mutated#a defaulter who still owes can borrow against collateral"
   "src/CatenaPool.sol#if (newOwed > limit)#if (newOwed > limit + 1 ether)#the pool lends past the limit"
   "src/CatenaReactive.sol#if (p.defaulted) return 0;#// mutated#the default rule stops forcing tier 0"

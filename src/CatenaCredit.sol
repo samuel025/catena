@@ -12,8 +12,10 @@ import { AbstractCallback } from "@reactive/src/base/AbstractCallback.sol";
 ///         Safety rules the kit enforces for every integration:
 ///         * Only the Catena reactive contract, through the callback proxy, can set a quota, and an older score version
 ///           can never overwrite a newer one.
-///         * Until a wallet's first score arrives it gets STARTER_QUOTA, which the operator sets to this pool's share of
-///           the tier-0 limit, so starter exposure across all pools never exceeds tier 0.
+///         * The starter quota (for wallets with no score yet) and a pause flag are set only by Catena, by a configuration
+///           callback sent when the pool is admitted or removed. The operator cannot get the starter wrong: it is always
+///           the pool's share of the tier-0 limit, so starter exposure across all pools never exceeds tier 0. Until
+///           admitted the starter is zero, and a removed pool is paused, so it stops all unsecured lending at once.
 ///         * A default reported here removes the unsecured limit at once, without waiting for any callback.
 ///         * `requestSync` lets a borrower ask for their current quota (a pool that joined late, or missed a callback). It is
 ///           rate-limited per borrower and per pool, because every event costs the reactive contract gas on Lasna.
@@ -26,12 +28,16 @@ abstract contract CatenaCredit is AbstractCallback {
 
     // ---- callback result ----
     event QuotaSet(address indexed borrower, uint256 quota, uint64 version);
+    event Configured(uint256 starterQuota, bool paused, uint64 version);
 
     error SyncTooSoon(uint256 nextAllowedAt);
     error SyncBudgetSpent(uint256 nextWindowAt);
 
-    /// @notice Limit for a wallet with no score yet. Set to this pool's share of the tier-0 total limit.
-    uint256 public immutable STARTER_QUOTA;
+    /// @notice Limit for a wallet with no score yet: this pool's share of the tier-0 limit, set by Catena on admission.
+    uint256 public starterQuota;
+    /// @notice Set by Catena when the pool is removed: no unsecured lending at all, whatever quotas were installed.
+    bool public paused;
+    uint64 public configVersion;
     /// @notice One sync per borrower per cooldown, and at most MAX_SYNCS_PER_WINDOW per pool per window. The pool-wide
     ///         budget bounds what many fresh wallets (a Sybil attack) can make the reactive contract spend.
     uint256 public constant SYNC_COOLDOWN = 10 minutes;
@@ -46,11 +52,7 @@ abstract contract CatenaCredit is AbstractCallback {
     uint256 public syncWindowStart;
     uint256 public syncsInWindow;
 
-    constructor(IPayable callbackProxy_, address reactive_, uint256 starterQuota_)
-        AbstractCallback(callbackProxy_, reactive_)
-    {
-        STARTER_QUOTA = starterQuota_;
-    }
+    constructor(IPayable callbackProxy_, address reactive_) AbstractCallback(callbackProxy_, reactive_) {}
 
     // ---- callback (only the proxy, only the Catena reactive contract) ----
 
@@ -64,6 +66,20 @@ abstract contract CatenaCredit is AbstractCallback {
         scoreVersion[borrower] = version;
         quota[borrower] = newQuota;
         emit QuotaSet(borrower, newQuota, version);
+    }
+
+    /// @notice Pool configuration from Catena: the starter quota for this pool's share, and the pause flag. Versioned like
+    ///         quotas, so a delayed older configuration can never undo a newer one (for example, un-pause a removed pool).
+    function configure(address reactive_, uint256 starterQuota_, bool paused_, uint64 version)
+        external
+        onlyServiceProvider
+        onlyCallbackSender(reactive_)
+    {
+        if (version <= configVersion) return;
+        configVersion = version;
+        starterQuota = starterQuota_;
+        paused = paused_;
+        emit Configured(starterQuota_, paused_, version);
     }
 
     /// @notice Public debt settlement so anyone can revive a pool stalled in callback debt.
@@ -89,12 +105,14 @@ abstract contract CatenaCredit is AbstractCallback {
 
     /// @notice History-based limit before any default: starter until the first score arrives, then the pushed quota.
     function quotaOf(address borrower) public view returns (uint256) {
-        return scoreVersion[borrower] == 0 ? STARTER_QUOTA : quota[borrower];
+        return scoreVersion[borrower] == 0 ? starterQuota : quota[borrower];
     }
 
-    /// @notice What the pool may lend this borrower without collateral: zero once a default is reported here.
+    /// @notice What the pool may lend this borrower without collateral: zero once a default is reported here, and zero
+    ///         for everyone while the pool is paused.
     function unsecuredLimit(address borrower) public view returns (uint256) {
-        return defaultFlagged[borrower] ? 0 : quotaOf(borrower);
+        if (paused || defaultFlagged[borrower]) return 0;
+        return quotaOf(borrower);
     }
 
     // ---- reporting helpers for the inheriting pool ----

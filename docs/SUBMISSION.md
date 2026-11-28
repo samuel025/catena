@@ -7,27 +7,27 @@ Everything here is on test networks with test units.
 
 | Contract | Chain | Address | Registry share |
 |---|---|---|---|
-| CatenaReactive (pool registry, scores borrowers, runs the MLP) | Lasna | `0xd5CbF44a663D8aa2fD787bf9996119E66C2F6114` | |
-| CatenaPool | Base Sepolia | `0x97D9fF6fdC9446A4eE582F7bFce45847990ab8D5` | 40%, credit source |
-| CatenaPool | Unichain Sepolia | `0x94B90b811A67d8DB931c97581164CDbE9763c707` | 40%, credit source |
-| CreditLinePool (independent pool on the integration kit, admitted after deployment) | Base Sepolia | `0x9E17A290bCFbd1Aedd0AfAF096d085745d160E27` | 20%, credit source |
-| CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0x623646b15a4f5220D50c97B20EAD88e32c43Bb44` | |
+| CatenaReactive (pool registry, scores borrowers, runs the MLP) | Lasna | `0x65328e63489EDF4172489e64D602640B9ECdF8EE` | |
+| CatenaPool | Base Sepolia | `0x562A4d5D592F036A0B987c918fAD3Dcc83dA1225` | 40%, credit source |
+| CatenaPool | Unichain Sepolia | `0x387ac471f24b94910b64F21F5bB248ACA8174c14` | 40%, credit source |
+| CreditLinePool (independent pool on the integration kit, admitted after deployment) | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` | 20%, credit source |
+| CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` | |
 
-The previous deployment (two pools fixed at deployment) is archived in `deployments.v7-before-registry.env`; the demo
+The deployment with two pools fixed at deployment is archived in `deployments.v7-before-registry.env`; the demo
 video was recorded on it.
 
 ## One full loop, origin event to callbacks
 
-Wallet `0xcA3696b220344cFb9c7A46d445349028d22a5E53` borrowed 1 unit on Base Sepolia, then repaid it on time. It reached
+Wallet `0x8D3538E6eEc726391808BdADD03fb6a26730787E` borrowed 1 unit on Base Sepolia, then repaid it on time. It reached
 tier 1 (total limit 20), and each pool received its 40% share: 8.
 
 | Step | Chain | Transaction |
 |---|---|---|
-| 1. Borrowed event (origin) | Base Sepolia | [0x2b8673d4877242548576d2fb04107b06d62be7d334d6371b39e3dd4cc288948a](https://sepolia.basescan.org/tx/0x2b8673d4877242548576d2fb04107b06d62be7d334d6371b39e3dd4cc288948a) |
-| 2. Repaid event (origin) | Base Sepolia | [0x937bc5f02ec430c7c532dfe9104678f699947ad90fd73e402f3bbc0256fe970a](https://sepolia.basescan.org/tx/0x937bc5f02ec430c7c532dfe9104678f699947ad90fd73e402f3bbc0256fe970a) |
-| 3. Reactive transaction: update passport, run MLP, request callbacks | Lasna | [0x7289ac6120751a7cb7c708ba2678e71fbf95865c8432a4e478ab8de3064e5d89](https://lasna.reactscan.net/tx/0x7289ac6120751a7cb7c708ba2678e71fbf95865c8432a4e478ab8de3064e5d89) |
-| 4. Callback: quota set (+1 s) | Base Sepolia | [0xf10bf4a0f77a6b54234b73745b92a681d3e8aa2370d2f1db0169c02ffce1c59d](https://sepolia.basescan.org/tx/0xf10bf4a0f77a6b54234b73745b92a681d3e8aa2370d2f1db0169c02ffce1c59d) |
-| 5. Callback: quota set (+2 s) | Unichain Sepolia | [0x14969dd1775bd880902d43b746161654a190ced71a2f119cb782f4e5092cc50c](https://sepolia.uniscan.xyz/tx/0x14969dd1775bd880902d43b746161654a190ced71a2f119cb782f4e5092cc50c) |
+| 1. Borrowed event (origin) | Base Sepolia | [0xd66ddfdbc31a47f2ed32ab361ed1eb3cbab12fbb50835a872c5382931ebd203a](https://sepolia.basescan.org/tx/0xd66ddfdbc31a47f2ed32ab361ed1eb3cbab12fbb50835a872c5382931ebd203a) |
+| 2. Repaid event (origin) | Base Sepolia | [0x2c39953d74908fbe958a352de9d5d223adcf195bc7ff4f6ad41ab0e478268775](https://sepolia.basescan.org/tx/0x2c39953d74908fbe958a352de9d5d223adcf195bc7ff4f6ad41ab0e478268775) |
+| 3. Reactive transaction: update passport, run MLP, request callbacks | Lasna | [0x022268643eca95dc992d4cd7b7aaab08617a7671d3b803ab765ac0f9ce5cd212](https://lasna.reactscan.net/tx/0x022268643eca95dc992d4cd7b7aaab08617a7671d3b803ab765ac0f9ce5cd212) |
+| 4. Callback: quota set (+1 s) | Base Sepolia | [0xc8c95b97edc8612c56a95fd30183b52242752220ee2d83f894f03c09e56a0025](https://sepolia.basescan.org/tx/0xc8c95b97edc8612c56a95fd30183b52242752220ee2d83f894f03c09e56a0025) |
+| 5. Callback: quota set (+2 s) | Unichain Sepolia | [0xe88bddf01136faaf92ea1596c0bf24711d5e91098a5e348f2e18e8e5ca72a748](https://sepolia.uniscan.xyz/tx/0xe88bddf01136faaf92ea1596c0bf24711d5e91098a5e348f2e18e8e5ca72a748) |
 
 Regenerate with `script/trace_loop.sh` (about 0.06 lREACT).
 
@@ -35,19 +35,20 @@ Regenerate with `script/trace_loop.sh` (about 0.06 lREACT).
 
 `script/add_pool.sh` deployed `CreditLinePool` (written independently on the `CatenaCredit` kit: no collateral, one
 draw repaid in full, lender-only defaults) and admitted it with 20% taken from the reserve. It did not know the wallet
-above, so it offered only its starter quota (0.8). The wallet asked for a sync, and the pool received its share of the
+above, so it offered only its starter quota (0.8), which Catena itself had set by a configuration callback on admission. The wallet asked for a sync, and the pool received its share of the
 existing limit (4) one second later. The wallet's record did not change.
 
 | Step | Chain | Transaction |
 |---|---|---|
-| 1. `addPool(84532, CreditLinePool, 2000, true)` | Lasna | [0xc4c367fd6f6c022a1ed7e445fc79284a2ad09ca63f9be28ae9394a398e44073f](https://lasna.reactscan.net/tx/0xc4c367fd6f6c022a1ed7e445fc79284a2ad09ca63f9be28ae9394a398e44073f) |
-| 2. `requestSync()` by the wallet (origin) | Base Sepolia | [0x071a2958d9ff5a1341b5c5a65a116f0f05494ec2c4f8189f7148260f3fa7ab13](https://sepolia.basescan.org/tx/0x071a2958d9ff5a1341b5c5a65a116f0f05494ec2c4f8189f7148260f3fa7ab13) |
-| 3. Reactive transaction: current quota to the new pool only | Lasna | [0xa23ff8b50fe9d93849eac9811f69194164326e9aca5484fbcc4dd9509ecd84be](https://lasna.reactscan.net/tx/0xa23ff8b50fe9d93849eac9811f69194164326e9aca5484fbcc4dd9509ecd84be) |
-| 4. Callback: quota 4 set on CreditLinePool (+1 s) | Base Sepolia | [0x477a80d5cb0ce8e3b08c4315721ff5fc2c6a3ea34fe7eb6615da54fd03a3d7bb](https://sepolia.basescan.org/tx/0x477a80d5cb0ce8e3b08c4315721ff5fc2c6a3ea34fe7eb6615da54fd03a3d7bb) |
+| 1. `addPool(84532, CreditLinePool, 2000, true)` | Lasna | [0x712f836f017dd444b620eb5ea5ed391bc2f57e00a796afb02d7a235ef2c4b360](https://lasna.reactscan.net/tx/0x712f836f017dd444b620eb5ea5ed391bc2f57e00a796afb02d7a235ef2c4b360) |
+| 1b. Configuration callback: starter quota 0.8 set by Catena | Base Sepolia | [0x664a47f166f37dba9aa3b5b19fee76df4c6feb34e10dfaa6ce3a76dd2cb8e318](https://sepolia.basescan.org/tx/0x664a47f166f37dba9aa3b5b19fee76df4c6feb34e10dfaa6ce3a76dd2cb8e318) |
+| 2. `requestSync()` by the wallet (origin) | Base Sepolia | [0x98245c65696093d94405861a2fe152b8229b04f0a70d2d081becb53b77e427f9](https://sepolia.basescan.org/tx/0x98245c65696093d94405861a2fe152b8229b04f0a70d2d081becb53b77e427f9) |
+| 3. Reactive transaction: current quota to the new pool only | Lasna | [0x7ffa673b1ab7b466df05c12b59790f78481496a9d085f18b0138758907e498aa](https://lasna.reactscan.net/tx/0x7ffa673b1ab7b466df05c12b59790f78481496a9d085f18b0138758907e498aa) |
+| 4. Callback: quota 4 set on CreditLinePool (+1 s) | Base Sepolia | [0x49d1531fb2e4018b3f9f01007ff23d003c2e8a4d7d207139de5ae137a5b63b5b](https://sepolia.basescan.org/tx/0x49d1531fb2e4018b3f9f01007ff23d003c2e8a4d7d207139de5ae137a5b63b5b) |
 
 ## What to look at
 - The model runs inside the reactive transaction: one MLP forward pass is about 37k gas, and the recorded repay with a
-  tier change and two callbacks used 406k gas against a 900k cap. Each extra pool adds about 25k.
+  tier change and two callbacks used 406k gas against a 900k cap. Each extra pool adds about 28k, so admission is capped at 12.
 - Latency from the Base repay to the quota update: same chain 0 to 2 s, Base to Unichain 1 to 3 s (block timestamps,
   1 s resolution).
 - `docs/INTEGRATION.md`: how a lending pool joins, and the safety rules the kit and the registry enforce.

@@ -28,9 +28,8 @@ contract CatenaPool is CatenaCredit {
         address reactive_,
         bool collateralOnly_,
         uint256 loanPeriod_,
-        uint256 grace_,
-        uint256 starterQuota_
-    ) payable CatenaCredit(callbackProxy_, reactive_, starterQuota_) {
+        uint256 grace_
+    ) payable CatenaCredit(callbackProxy_, reactive_) {
         collateralOnly = collateralOnly_;
         LOAN_PERIOD = loanPeriod_;
         GRACE = grace_;

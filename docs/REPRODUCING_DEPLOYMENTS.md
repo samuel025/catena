@@ -22,13 +22,14 @@ forge build --build-info
 | Contract | Arguments |
 |---|---|
 | `CatenaReactive` | `raisePeriod = 15` |
-| `CatenaPool` (Base Sepolia) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15`, `starterQuota = 1.6e18` (`starterFor(4000)`) |
-| `CatenaPool` (Unichain Sepolia) | `callbackProxy = 0x775c9B990ADe401060B78D0e98684eEf8d2466C1`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15`, `starterQuota = 1.6e18` |
-| `CatenaPool` (Unichain Sepolia, collateral-only) | same as the Unichain pool with `collateralOnly = true`, `starterQuota = 0` |
-| `CreditLinePool` (Base Sepolia, admitted later) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `term = 40`, `starterQuota = 0.8e18` (`starterFor(2000)`) |
+| `CatenaPool` (Base Sepolia) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15` |
+| `CatenaPool` (Unichain Sepolia) | `callbackProxy = 0x775c9B990ADe401060B78D0e98684eEf8d2466C1`, `reactive = <CatenaReactive>`, `collateralOnly = false`, `loanPeriod = 40`, `grace = 15` |
+| `CatenaPool` (Unichain Sepolia, collateral-only) | same as the Unichain pool with `collateralOnly = true` |
+| `CreditLinePool` (Base Sepolia, admitted later) | `callbackProxy = 0x476F44b11F5C942c58f4c8E3d0300E5710743585`, `reactive = <CatenaReactive>`, `term = 40` |
 
 Registry calls on `CatenaReactive`: `addPool(84532, <Base pool>, 4000, true)`, `addPool(1301, <Unichain pool>, 4000, true)`,
-then later `addPool(84532, <CreditLinePool>, 2000, true)`. `script/deploy.sh` performs the deployment in the required order
+then later `addPool(84532, <CreditLinePool>, 2000, true)`. Each `addPool` sends the pool its configuration by callback (starter quota
+= share of the tier-0 limit), so pools have no starter argument. `script/deploy.sh` performs the deployment in the required order
 (reactive first, then pools, then `addPool`, then funding); `script/add_pool.sh` admits a pool later.
 The current addresses are in `deployments.env`, and the values can be read back from each contract (`raisePeriod()`,
 `LOAN_PERIOD()`, `GRACE()`, `collateralOnly()`, `_SERVICE_PROVIDER()`, `_CALLBACK_SENDER()`).
@@ -55,11 +56,12 @@ that differ. Each pool's runtime code embeds immutables (`_SERVICE_PROVIDER`, `_
 ## On-chain runtime code hashes (`cast codehash`)
 | Contract | Address | Code hash |
 |---|---|---|
-| CatenaReactive (Lasna) | `0xd5CbF44a663D8aa2fD787bf9996119E66C2F6114` | `0x073175dc388bd75dc5c17bc4f60277af74630607c6029776af13a47cb679e867` |
-| CatenaPool (Base Sepolia) | `0x97D9fF6fdC9446A4eE582F7bFce45847990ab8D5` | `0xd7b8542d8fd285c10b6382c8c9477c7485f10a0becaaf00d346ea1d4ccd9fd96` |
-| CatenaPool (Unichain Sepolia) | `0x94B90b811A67d8DB931c97581164CDbE9763c707` | `0xa941951ca3d2b5d6b7d0e5a4f71c01009c1c8afef17f2207f80b883954bc95e5` |
-| CreditLinePool (Base Sepolia) | `0x9E17A290bCFbd1Aedd0AfAF096d085745d160E27` | `0x0d5d3720c378da35df5d6b97245fdb1fae6d1ddd4d3367eb210badfdd8a0d7df` |
+| CatenaReactive (Lasna) | `0x65328e63489EDF4172489e64D602640B9ECdF8EE` | `0xad18bfafbc74f4d9bde3e92b0c0c7ed16772d493feb0c9e971633e3ba67be466` |
+| CatenaPool (Base Sepolia) | `0x562A4d5D592F036A0B987c918fAD3Dcc83dA1225` | `0x98ccb012ad033088d61807c35b057ea629b31a9367ad4a7dc1ca6c1e666ed450` |
+| CatenaPool (Unichain Sepolia) | `0x387ac471f24b94910b64F21F5bB248ACA8174c14` | `0xd3e3b9d83ae2aa9683ea1268237b476196ef35e18c215e090cae8c50418f120d` |
+| CreditLinePool (Base Sepolia) | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` | `0xed8d3ecb9516c41cf6f01554b422cf3cad9706adb2c7427dbf561df039852186` |
 
-The pools differ by hash because immutables (proxy address, reactive sender, timers, starter quota) are embedded in the
+The pools differ by hash because immutables (proxy address, reactive sender, timers) are embedded in the
 runtime code, so a local build matches only after masking them. This is evidence for a reviewer, not verification. The
-previous deployment (fixed two-pool `setPools`, before the registry) is archived in `deployments.v7-before-registry.env`.
+earlier deployments are archived in `deployments.v*.env` (v7: fixed two-pool `setPools`; v8: starter quota passed by the
+operator; v9: configuration callbacks requested with 100k gas, which Lasna does not relay).

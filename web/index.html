@@ -248,7 +248,7 @@
       <a href="#proof"><b>~2 s</b><span>repay on Base, new limit on Unichain</span></a>
       <a href="#how"><b>37k gas</b><span>AI inference inside the contract</span></a>
       <a href="#pools"><b>Live</b><span>pools join a running network</span></a>
-      <a href="https://github.com/samuel025/catena#safety" target="_blank" rel="noopener"><b>18/18</b><span>broken safety rules caught by tests</span></a>
+      <a href="https://github.com/samuel025/catena#safety" target="_blank" rel="noopener"><b>24/24</b><span>broken safety rules caught by tests</span></a>
     </div>
     <div class="reveal" style="--d:.36s;margin-top:22px"><a class="ghost" href="#how"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M8 6.5 13 10l-5 3.5z" fill="currentColor"/></svg>See how a score becomes a limit</a></div>
   </div>
@@ -358,12 +358,12 @@
 <pre><code>contract MyPool is CatenaCredit {
   constructor(
     IPayable proxy,
-    address catena,
-    uint256 starter
-  ) CatenaCredit(
-      proxy, catena, starter) {}
+    address catena
+  ) CatenaCredit(proxy, catena) {}
+
+  // your own lending rules
 }</code></pre>
-        <p><code>starter</code> comes from <code>starterFor(share)</code> on the Catena contract: the pool's share of the tier-0 limit.</p></div>
+        <p>No settings to get wrong: Catena sends the pool its starter limit (its share of the tier-0 limit) when it is admitted.</p></div>
       <div class="io" style="transition-delay:.08s"><div class="num">2</div><h3>Report and read</h3>
 <pre><code>_reportBorrowed(who, amount, dueAt);
 _reportRepaid(who, amount, late);
@@ -378,7 +378,7 @@ addPool(chainId, pool,
 
 // on the pool's chain
 proxy.depositTo{value: gas}(pool);</code></pre>
-        <p>The share comes out of the unallocated reserve. Existing pools and limits are untouched.</p></div>
+        <p>The share comes out of the unallocated reserve, existing pools are untouched, and the new pool is configured by callback within seconds.</p></div>
     </div>
     <div class="card irules io">
       <div class="label">Why it stays safe as pools join</div>
@@ -386,7 +386,9 @@ proxy.depositTo{value: gas}(pool);</code></pre>
         <tr><td><b>Admission is curated</b></td><td>Pool events are trusted input. A pool that reported false repayments could raise a wallet's credit everywhere.</td></tr>
         <tr><td><b>Credit source or consumer only</b></td><td>A new integration can lend against Catena limits without being able to change anyone's record.</td></tr>
         <tr><td><b>Shares come only from the reserve</b></td><td>Installed limits never have to shrink when a pool joins, so total credit stays within the wallet's limit at every moment. A removed pool's share is never reissued.</td></tr>
-        <tr><td><b>Starter limit scales with the share</b></td><td>Otherwise every new pool would add a full starter limit for wallets with no history.</td></tr>
+        <tr><td><b>Catena sets each pool's starter limit</b></td><td>It is the pool's share of the tier-0 limit, pushed on admission, so no pool can add a full starter limit for wallets with no history, and no operator can misconfigure it.</td></tr>
+        <tr><td><b>Removal pauses the pool</b></td><td>A removed pool stops all unsecured lending at once, whatever quotas it was sent before, and an older configuration can never un-pause it.</td></tr>
+        <tr><td><b>At most 12 pools</b></td><td>Every scoring calls back every pool; the cap keeps that inside the reactive gas limit with margin.</td></tr>
         <tr><td><b>Syncs are rate-limited twice</b></td><td>Per wallet and per pool in the kit, and again on Lasna, because every event costs the reactive contract gas. A misbehaving pool can be removed.</td></tr>
         <tr><td><b>A sync never changes a record</b></td><td>It only resends the current limit, so it can repair a missed callback but never roll anything back.</td></tr>
       </tbody></table>
@@ -409,9 +411,9 @@ proxy.depositTo{value: gas}(pool);</code></pre>
 
 <script type="module">
   import { ethers } from "https://esm.sh/ethers@6.13.4";
-  import { CONFIG } from "./config.js?v=3";
-  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=3";
-  import { LOOP, JOIN } from "./loop.js?v=3";
+  import { CONFIG } from "./config.js?v=4";
+  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=4";
+  import { LOOP, JOIN } from "./loop.js?v=4";
 
   const reader = makeReader(ethers, CONFIG);
   const $ = (id) => document.getElementById(id);

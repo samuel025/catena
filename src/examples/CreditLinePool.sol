@@ -23,9 +23,7 @@ contract CreditLinePool is CatenaCredit {
     struct Draw { uint128 amount; uint64 due; }
     mapping(address => Draw) public draws;
 
-    constructor(IPayable callbackProxy_, address reactive_, uint256 term_, uint256 starterQuota_)
-        CatenaCredit(callbackProxy_, reactive_, starterQuota_)
-    {
+    constructor(IPayable callbackProxy_, address reactive_, uint256 term_) CatenaCredit(callbackProxy_, reactive_) {
         lender = msg.sender;
         TERM = term_;
     }

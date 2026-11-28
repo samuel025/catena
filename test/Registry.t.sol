@@ -8,7 +8,7 @@ import { CatenaPool } from "../src/CatenaPool.sol";
 import { CatenaCredit } from "../src/CatenaCredit.sol";
 import { CatenaReactive } from "../src/CatenaReactive.sol";
 import { CreditLinePool } from "../src/examples/CreditLinePool.sol";
-import { MockSystem } from "./Catena.t.sol";
+import { MockSystem, settle } from "./Catena.t.sol";
 
 /// The extensible registry: pools joining from the reserve, trusted vs consumer-only pools, removal, late joiners
 /// syncing, the sync rate limits, and a second, independently written pool (CreditLinePool) built on the kit.
@@ -34,11 +34,15 @@ contract RegistryTest is Test {
         b = _pool(4000);
         r.addPool(BASE, address(a), 4000, true);
         r.addPool(UNI, address(b), 4000, true);
+        _settle();
     }
 
-    function _pool(uint16 share) internal returns (CatenaPool) {
-        return new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, r.starterFor(share));
+    function _pool(uint16) internal returns (CatenaPool) {
+        return new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
     }
+
+    /// Deliver every pending callback (admission configurations included) and start counting from zero.
+    function _settle() internal { settle(SYS, proxy, address(r)); }
 
     function _event(uint256 chainId, address pool, bytes32 topic0, bool late) internal {
         IReactive.LogRecord memory l;
@@ -102,6 +106,7 @@ contract RegistryTest is Test {
         CatenaPool c = _pool(2000);
         uint256 id = r.addPool(BASE, address(c), 2000, true);
         r.removePool(id);
+        _settle();
         _event(BASE, address(c), REPAID, false);
         assertEq(_reqs(), 0);                      // its events are ignored
         _event(BASE, address(a), REPAID, false);
@@ -111,6 +116,7 @@ contract RegistryTest is Test {
     function test_untrustedPoolCannotChangeRecordsButReceivesQuotas() public {
         CatenaPool c = _pool(2000);
         r.addPool(UNI, address(c), 2000, false);
+        _settle();
         _event(UNI, address(c), REPAID, false);
         _event(UNI, address(c), DEFAULTED, false);
         assertEq(r.tierOf(ada), 0);
@@ -128,7 +134,8 @@ contract RegistryTest is Test {
         _event(BASE, address(a), REPAID, false);    // Ada reaches tier 1 on the original pools
         CatenaPool c = _pool(2000);
         r.addPool(BASE, address(c), 2000, true);
-        assertEq(c.quotaOf(ada), 0.8 ether);        // the new pool does not know her yet: starter (20% of tier 0)
+        _settle();                                  // the admission configuration arrives: starter = 20% of tier 0
+        assertEq(c.quotaOf(ada), 0.8 ether);        // the new pool does not know her yet: starter only
 
         vm.prank(ada);
         c.requestSync();
@@ -187,8 +194,9 @@ contract RegistryTest is Test {
     // ---- a second, independently written pool ----
 
     function test_creditLinePoolIntegratesThroughTheKit() public {
-        CreditLinePool line = new CreditLinePool(IPayable(proxy), address(r), 1 hours, r.starterFor(2000));
+        CreditLinePool line = new CreditLinePool(IPayable(proxy), address(r), 1 hours);
         r.addPool(UNI, address(line), 2000, true);
+        _settle();
 
         vm.startPrank(ada);
         vm.expectRevert();
@@ -221,5 +229,89 @@ contract RegistryTest is Test {
         line.declareDefault(ada);
         line.declareDefault(ada);
         assertEq(line.unsecuredLimit(ada), 0);       // blocked locally at once
+    }
+
+    // ---- configuration pushed by Catena (admission, removal) and the pool cap ----
+
+    function test_admissionSetsTheStarterQuota() public {
+        CatenaPool c = _pool(2000);
+        assertEq(c.starterQuota(), 0);              // not admitted: no unsecured credit at all
+        r.addPool(BASE, address(c), 2000, true);
+        assertEq(_reqs(), 1);                       // one configuration callback, to the new pool only
+        _settle();
+        assertEq(c.starterQuota(), r.starterFor(2000));
+        assertFalse(c.paused());
+    }
+
+    function test_removalPausesThePoolWhateverItWasSent() public {
+        CatenaPool c = _pool(2000);
+        uint256 id = r.addPool(BASE, address(c), 2000, true);
+        _event(BASE, address(a), REPAID, false);    // Ada scores; c receives its 20%: 4
+        _settle();
+        assertEq(c.unsecuredLimit(ada), 4 ether);
+        r.removePool(id);
+        _settle();
+        assertTrue(c.paused());
+        assertEq(c.unsecuredLimit(ada), 0);         // the installed quota no longer lends anything
+        assertEq(c.borrowLimit(ada), 0);
+        vm.prank(ada);
+        vm.expectRevert();
+        c.borrow(1);
+    }
+
+    function test_aStaleConfigurationCannotUnpause() public {
+        CatenaPool c = _pool(2000);
+        uint256 id = r.addPool(BASE, address(c), 2000, true);   // config v1: active
+        r.removePool(id);                                       // config v2: paused
+        uint256 n = _reqs();
+        vm.startPrank(proxy);
+        c.configure(address(r), 0, true, 2);                    // v2 arrives first
+        c.configure(address(r), 0.8 ether, false, 1);           // then the delayed v1
+        vm.stopPrank();
+        assertTrue(c.paused());
+        assertEq(c.starterQuota(), 0);
+        assertEq(n, 2);
+    }
+
+    function test_onlyCatenaCanConfigure() public {
+        vm.expectRevert();
+        a.configure(address(r), 100 ether, false, 99);          // not the proxy
+        vm.prank(proxy);
+        vm.expectRevert();
+        a.configure(address(0xBAD), 100 ether, false, 99);     // the proxy, but not our reactive contract
+    }
+
+    function test_resendConfig() public {
+        CatenaPool c = _pool(2000);
+        uint256 id = r.addPool(BASE, address(c), 2000, true);
+        MockSystem(SYS).clear();                                // the first configuration was lost
+        assertEq(c.starterQuota(), 0);
+        r.resendConfig(id);
+        _settle();
+        assertEq(c.starterQuota(), r.starterFor(2000));
+        vm.prank(address(0xBAD));
+        vm.expectRevert(CatenaReactive.NotOwner.selector);
+        r.resendConfig(id);
+    }
+
+    function test_poolCountIsCapped() public {
+        uint256 max = r.MAX_POOLS();
+        for (uint256 i = r.poolCount(); i < max; ++i) r.addPool(BASE + 10 + i, address(uint160(0xF000 + i)), 1, true);
+        vm.expectRevert(CatenaReactive.TooManyPools.selector);
+        r.addPool(BASE, address(0xFFFF), 1, true);
+    }
+
+    /// Lasna silently drops callbacks with a 100k gas limit (observed on testnet), so every callback Catena requests,
+    /// quota or configuration, must ask for at least 200k.
+    function test_everyCallbackAsksForEnoughGas() public {
+        CatenaPool c = _pool(2000);
+        uint256 id = r.addPool(BASE, address(c), 2000, true);   // configuration
+        _event(BASE, address(a), REPAID, false);                // quotas
+        _event(BASE, address(a), SYNC, false);                  // sync
+        r.removePool(id);                                       // pause
+        r.resendConfig(id);                                     // resend
+        uint256 n = _reqs();
+        assertGt(n, 5);
+        for (uint256 i; i < n; ++i) assertGe(MockSystem(SYS).get(i).gasLimit, 200_000);
     }
 }

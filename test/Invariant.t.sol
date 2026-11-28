@@ -53,10 +53,15 @@ contract CatenaHandler is Test {
     }
 
     function _admit(uint256 chainId, uint16 share, bool trusted) internal returns (uint256 id) {
-        CatenaPool p = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes, r.starterFor(share));
+        // No starter quota until Catena's admission configuration is delivered (by `deliver`, in any order).
+        CatenaPool p = new CatenaPool(IPayable(proxy), address(r), false, 1 hours, 10 minutes);
         id = r.addPool(chainId, address(p), share, trusted);
         pools.push(p);
         chainOf.push(chainId);
+        // In practice the admission configuration lands seconds after addPool, before anyone uses the pool. It stays in
+        // the queue too, so `deliver` can replay it late (it must then be ignored as stale).
+        _deliverConfig(MockSystem(SYS).n() - 1);
+        if (p.starterQuota() != r.starterFor(share)) _fail("admission did not set the share's starter quota");
     }
 
     function poolCount() external view returns (uint256) { return pools.length; }
@@ -69,7 +74,7 @@ contract CatenaHandler is Test {
     function _expectedLimit(CatenaPool p, address a) internal view returns (uint256) {
         bool flagged = p.defaultFlagged(a);
         if (flagged && p.owed(a) > 0) return 0;
-        uint256 unsecured = flagged ? 0 : (p.scoreVersion(a) == 0 ? p.STARTER_QUOTA() : p.quota(a));
+        uint256 unsecured = (flagged || p.paused()) ? 0 : (p.scoreVersion(a) == 0 ? p.starterQuota() : p.quota(a));
         return unsecured + p.collateral(a) / 2;
     }
 
@@ -118,6 +123,8 @@ contract CatenaHandler is Test {
         if (!rogueAdded || rogueRemoved) return;
         rogueRemoved = true;
         r.removePool(rogueId);
+        _deliverConfig(MockSystem(SYS).n() - 1);
+        if (!pools[rogueId].paused()) _fail("a removed pool was not paused");
     }
 
     // ---- user actions ----
@@ -259,6 +266,7 @@ contract CatenaHandler is Test {
     function _checkNewCallbacks(uint256 reqs0, address a, bool def1, uint8 tier1) internal {
         uint256 reqs1 = MockSystem(SYS).n();
         for (uint256 i = reqs0; i < reqs1; ++i) {
+            if (_isConfig(i)) { _fail("react() sent a configuration callback"); continue; }
             (uint256 pi, address who, uint256 q, ) = _decode(i);
             (, , uint16 share, , bool active) = r.pools(pi);
             if (!active) _fail("callback requested for a removed pool");
@@ -284,10 +292,26 @@ contract CatenaHandler is Test {
     function deliver(uint256 seed) external {
         uint256 n = MockSystem(SYS).n();
         if (n == 0) return;
+        if (_isConfig(seed % n)) { _deliverConfig(seed % n); return; }
         (uint256 pi, address who, uint256 q, uint64 v) = _decode(seed % n);
         vm.prank(proxy);
         pools[pi].setQuota(address(r), who, q, v);
         if (v > maxDelivered[pi][who]) { maxDelivered[pi][who] = v; quotaAtMax[pi][who] = q; }
+    }
+
+    function _isConfig(uint256 i) internal view returns (bool) {
+        bytes memory p = MockSystem(SYS).get(i).payload;
+        return bytes4(p) == bytes4(keccak256("configure(address,uint256,bool,uint64)"));
+    }
+
+    function _deliverConfig(uint256 i) internal {
+        MockSystem.Req memory req = MockSystem(SYS).get(i);
+        bytes memory p = req.payload;
+        bytes memory args = new bytes(p.length - 4);
+        for (uint256 k; k < args.length; ++k) args[k] = p[k + 4];
+        (, uint256 starter, bool paused_, uint64 v) = abi.decode(args, (address, uint256, bool, uint64));
+        vm.prank(proxy);
+        CatenaPool(payable(req.recipient)).configure(address(r), starter, paused_, v);
     }
 
     function _passportHash(address a) internal view returns (bytes32) {
@@ -344,7 +368,7 @@ contract CatenaInvariantTest is Test {
     /// Starter quotas across all pools add up to no more than the tier-0 limit.
     function invariant_starterExposureWithinTierZero() public view {
         uint256 sum;
-        for (uint256 i; i < h.poolCount(); ++i) sum += _pool(i).STARTER_QUOTA();
+        for (uint256 i; i < h.poolCount(); ++i) sum += _pool(i).starterQuota();
         assertLe(sum, r.tierLimit(0));
     }
 
@@ -378,6 +402,24 @@ contract CatenaInvariantTest is Test {
                 CatenaPool p = _pool(pi);
                 if (p.defaultFlagged(a)) assertLe(p.borrowLimit(a), p.collateral(a) / 2);
                 if (p.defaultFlagged(a) && p.owed(a) > 0) assertEq(p.borrowLimit(a), 0);
+            }
+        }
+    }
+
+    /// A removed pool stays paused, even when its older admission configuration is delivered again later.
+    function invariant_removedPoolStaysPaused() public view {
+        if (h.rogueRemoved()) assertTrue(_pool(h.rogueId()).paused(), "a removed pool was un-paused");
+    }
+
+    /// A paused (removed) pool lends nothing unsecured, whatever quotas it still holds.
+    function invariant_pausedPoolLendsNoUnsecuredCredit() public view {
+        for (uint256 pi; pi < h.poolCount(); ++pi) {
+            CatenaPool p = _pool(pi);
+            if (!p.paused()) continue;
+            for (uint256 k; k < 3; ++k) {
+                address a = h.actors(k);
+                assertEq(p.unsecuredLimit(a), 0);
+                assertLe(p.borrowLimit(a), p.collateral(a) / 2);
             }
         }
     }

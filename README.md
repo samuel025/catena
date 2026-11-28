@@ -64,17 +64,17 @@ flowchart LR
   late joiner catches up on existing wallets with one sync. Live: an independently written pool joined after deployment
   and received an existing wallet's limit 1 second after asking ([integration guide](docs/INTEGRATION.md)).
 - **Tested like an adversary would.** Stateful invariant tests throw random borrows, repayments, defaults, pools joining
-  and leaving, and callbacks that arrive late, out of order, twice or never. A mutation check breaks eighteen safety rules;
-  the tests catch all eighteen, on every push.
+  and leaving, and callbacks that arrive late, out of order, twice or never. A mutation check breaks twenty-four safety rules;
+  the tests catch all twenty-four, on every push.
 
 ## Proof, not promises
 | | Measured on testnet |
 |---|---|
 | Repayment on Base to new limit on Unichain | **about 2 s** (1 to 3 s over 4 rounds, block timestamps) |
 | One AI inference inside the reactive transaction | **about 37k gas** |
-| A repayment that changes the tier, with callbacks to two pools | **406k gas** (cap 900k; about 25k more per extra pool) |
+| A repayment that changes the tier, with callbacks to two pools | **406k gas** (cap 900k; about 28k more per extra pool, so admission is capped at 12 pools) |
 | A pool admitted after deployment receives an existing wallet's limit | **1 s** after the wallet asks |
-| Tests | **46**, including stateful invariants, **18 of 18** mutations caught, CI on every push |
+| Tests | **55**, including stateful invariants, **24 of 24** mutations caught, CI on every push |
 
 Every transaction of both sequences is listed in `docs/SUBMISSION.md`, and the dashboard replays them from the chains.
 
@@ -108,11 +108,11 @@ deployment, before pools could join later; the flow it shows is unchanged.
 A pool keeps its own lending rules (collateral, terms, interest). To use Catena it inherits one contract, reports three
 kinds of loan event and reads one limit. It can join a network that is already running.
 
-**1. Inherit the kit.** `starter` comes from `starterFor(share)` on the Catena contract: the pool's share of the tier-0 limit.
+**1. Inherit the kit.** There is nothing to configure: Catena sends the pool its settings when it is admitted.
 ```solidity
 contract MyPool is CatenaCredit {
-    constructor(IPayable proxy, address catena, uint256 starter)
-        CatenaCredit(proxy, catena, starter) {}
+    constructor(IPayable proxy, address catena) CatenaCredit(proxy, catena) {}
+    // your own lending rules
 }
 ```
 **2. Report loan events and read the limit.**
@@ -123,7 +123,8 @@ _reportDefault(borrower);                 // also blocks unsecured credit here a
 uint256 limit = unsecuredLimit(borrower); // what this pool may lend without collateral
 ```
 **3. Get admitted.** The operator calls `addPool(chainId, pool, shareBps, trusted)` on Lasna (`script/add_pool.sh`); the
-share comes out of the unallocated reserve and existing pools are untouched. Borrowers the new pool has not seen call
+share comes out of the unallocated reserve, existing pools are untouched, and Catena configures the new pool by callback
+within seconds (its starter limit is its share of the tier-0 limit). Borrowers the new pool has not seen call
 `requestSync()` to receive their current limit.
 
 **Live example.** `CreditLinePool` (`src/examples/`), written independently of `CatenaPool` (no collateral, one draw repaid
@@ -136,8 +137,10 @@ sync and received its share (4) one second later. Every transaction is in `docs/
 | Admission is curated | Pool events are trusted input: a pool reporting false repayments could raise credit everywhere |
 | Credit source or consumer only | A new integration can lend against Catena limits without being able to change anyone's record |
 | Shares come only from the reserve, and are never reissued | Installed limits never have to shrink when a pool joins, so total credit stays within the wallet's limit at every moment |
-| Starter limit = share × tier-0 limit | Otherwise every new pool would add a full starter limit for wallets with no history |
-| Syncs rate-limited in the pool and on Lasna | Every event costs the reactive contract gas; a misbehaving pool can also be removed |
+| Catena sets each pool's starter limit (share × tier-0 limit) | No pool can add a full starter limit for wallets with no history, and no operator can misconfigure it |
+| Removal pauses the pool | A removed pool stops all unsecured lending at once, whatever quotas it was sent; an older configuration can never un-pause it |
+| At most 12 pools | Every scoring calls back every pool; the cap keeps that inside the reactive gas limit with margin |
+| Syncs rate-limited in the pool and on Lasna | Every event costs the reactive contract gas |
 | A sync never changes a record | It only resends the current limit, so it repairs a missed callback but never rolls anything back |
 
 Full guide and roadmap (coordinated rebalancing of shares, cheaper fan-out, graded trust): [docs/INTEGRATION.md](docs/INTEGRATION.md).
@@ -148,7 +151,8 @@ Full guide and roadmap (coordinated rebalancing of shares, cheaper fan-out, grad
 | Concurrent draws on several chains stay within the installed quotas (`script/security_test.sh`) | Yes |
 | An older callback cannot overwrite a newer score | Yes, version check in the pool |
 | A default blocks borrowing at once on the pool that sees it | Yes, no callback needed |
-| Credit installed across all pools stays within the wallet's tier limit, including while pools join | Yes (shares only from the reserve; starter quota scaled by share) |
+| Credit installed across all pools stays within the wallet's tier limit, including while pools join | Yes (shares only from the reserve; starter quota set by Catena from the share) |
+| A removed pool stops lending unsecured at once | Yes, Catena pauses it by callback |
 | A pool that is not a trusted credit source cannot change anyone's record | Yes (consumer-only pools) |
 | A pool that missed a callback can catch up | Yes, `requestSync`, rate-limited on the pool and on Lasna |
 | A default blocks the *other* chains at once | **No.** It follows in about 1 to 3 s, bounded by the old quota |
@@ -169,8 +173,8 @@ but is not deployed. Details in `model/model_card.md`.
 ## Run
 ```
 git submodule update --init && forge install foundry-rs/forge-std
-forge test                        # 46 tests
-script/mutation_check.sh          # the tests must catch each of eighteen broken safety rules
+forge test                        # 55 tests
+script/mutation_check.sh          # the tests must catch each of twenty-four broken safety rules
 python3 -m venv .venv && .venv/bin/pip install numpy
 .venv/bin/python model/train.py && .venv/bin/python model/replay.py   # regenerate model + test vectors
 cp .env.example .env              # throwaway testnet key, RPCs
@@ -184,15 +188,15 @@ receiving events, so run `script/check_funds.sh` first. Dashboard locally: `cd w
 ## Deployed (testnets; raise period 15 s, loan 40 s, grace 15 s)
 | Contract | Chain | Address |
 |---|---|---|
-| CatenaReactive (registry, passport, MLP) | Reactive Lasna (5318007) | `0xd5CbF44a663D8aa2fD787bf9996119E66C2F6114` |
-| CatenaPool, 40% | Base Sepolia (84532) | `0x97D9fF6fdC9446A4eE582F7bFce45847990ab8D5` |
-| CatenaPool, 40% | Unichain Sepolia (1301) | `0x94B90b811A67d8DB931c97581164CDbE9763c707` |
-| CreditLinePool, 20%, joined after deployment | Base Sepolia | `0x9E17A290bCFbd1Aedd0AfAF096d085745d160E27` |
-| CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0x623646b15a4f5220D50c97B20EAD88e32c43Bb44` |
+| CatenaReactive (registry, passport, MLP) | Reactive Lasna (5318007) | `0x65328e63489EDF4172489e64D602640B9ECdF8EE` |
+| CatenaPool, 40% | Base Sepolia (84532) | `0x562A4d5D592F036A0B987c918fAD3Dcc83dA1225` |
+| CatenaPool, 40% | Unichain Sepolia (1301) | `0x387ac471f24b94910b64F21F5bB248ACA8174c14` |
+| CreditLinePool, 20%, joined after deployment | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` |
+| CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` |
 
 Measured: from the event on Base, the quota update lands on Base in 0 to 2 s (mean 1.0 s) and on Unichain in 1 to 3 s
 (mean 2.0 s), by block timestamps (`script/latency.sh`; the recorded loop on this deployment: +1 s and +2 s). The previous
-deployment is archived in `deployments.v7-before-registry.env`.
+deployments are archived in `deployments.v*.env`.
 
 ## Repository
 | Path | What |

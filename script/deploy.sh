@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Deploys the Catena loop. Order matters: the pools' callback sender is immutable.
-#   1. reactive contract on Lasna   2. pools on both chains   3. addPool for each (subscribes)   4. fund callbacks
+#   1. reactive contract on Lasna   2. pools on both chains   3. fund callbacks   4. addPool for each
 # Each pool gets a fixed share of every borrower's limit (SHARE_BASE, SHARE_UNI, in basis points); the rest stays in
-# reserve for pools that join later (script/add_pool.sh). A pool's starter quota is its share of tier 0 (starterFor).
+# reserve for pools that join later (script/add_pool.sh). addPool sends each pool its configuration (its starter
+# quota, the share of tier 0), so each pool's callbacks are funded before it is admitted.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source .env
@@ -37,25 +38,23 @@ REACTIVE=$(create "$LASNA_RPC" $LASNA_ID "$REACTIVE_FUND" src/CatenaReactive.sol
 echo "  CatenaReactive: $REACTIVE"
 
 echo "2/4 pools"
-starter() { cast call "$REACTIVE" "starterFor(uint16)(uint256)" "$1" --rpc-url "$LASNA_RPC" | awk '{print $1}'; }
-STARTER_BASE=$(starter "$SHARE_BASE"); STARTER_UNI=$(starter "$SHARE_UNI")
-POOL_BASE=$(create "$BASE_SEPOLIA_RPC" $BASE_ID "$POOL_FUND" src/CatenaPool.sol:CatenaPool "$BASE_PROXY" "$REACTIVE" false "$LOAN_PERIOD" "$GRACE" "$STARTER_BASE")
-POOL_UNI=$(create "$UNICHAIN_SEPOLIA_RPC" $UNI_ID "$POOL_FUND" src/CatenaPool.sol:CatenaPool "$UNI_PROXY" "$REACTIVE" false "$LOAN_PERIOD" "$GRACE" "$STARTER_UNI")
+POOL_BASE=$(create "$BASE_SEPOLIA_RPC" $BASE_ID "$POOL_FUND" src/CatenaPool.sol:CatenaPool "$BASE_PROXY" "$REACTIVE" false "$LOAN_PERIOD" "$GRACE")
+POOL_UNI=$(create "$UNICHAIN_SEPOLIA_RPC" $UNI_ID "$POOL_FUND" src/CatenaPool.sol:CatenaPool "$UNI_PROXY" "$REACTIVE" false "$LOAN_PERIOD" "$GRACE")
 # collateral-only pool: the demo's "before" case. Not registered with the reactive contract, so it never gets quotas.
-POOL_UNI_COLL=$(create "$UNICHAIN_SEPOLIA_RPC" $UNI_ID 0 src/CatenaPool.sol:CatenaPool "$UNI_PROXY" "$REACTIVE" true "$LOAN_PERIOD" "$GRACE" 0)
+POOL_UNI_COLL=$(create "$UNICHAIN_SEPOLIA_RPC" $UNI_ID 0 src/CatenaPool.sol:CatenaPool "$UNI_PROXY" "$REACTIVE" true "$LOAN_PERIOD" "$GRACE")
 echo "  Unichain collateral-only pool: $POOL_UNI_COLL"
 echo "  Base pool: $POOL_BASE"; echo "  Unichain pool: $POOL_UNI"
 
-echo "3/4 addPool (trusted credit sources; subscribes to their events)"
+echo "3/4 fund callbacks via each proxy's depositTo (reserves are spent before debt accrues)"
+cast send "$BASE_PROXY" "depositTo(address)" "$POOL_BASE" --value "$POOL_FUND" --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$PRIVATE_KEY"
+cast send "$UNI_PROXY" "depositTo(address)" "$POOL_UNI" --value "$POOL_FUND" --rpc-url "$UNICHAIN_SEPOLIA_RPC" --private-key "$PRIVATE_KEY"
+
+echo "4/4 addPool (trusted credit sources; subscribes to their events and sends each its configuration)"
 cast send "$REACTIVE" "addPool(uint256,address,uint16,bool)" $BASE_ID "$POOL_BASE" "$SHARE_BASE" true \
   --rpc-url "$LASNA_RPC" --private-key "$PRIVATE_KEY" >/dev/null
 cast send "$REACTIVE" "addPool(uint256,address,uint16,bool)" $UNI_ID "$POOL_UNI" "$SHARE_UNI" true \
   --rpc-url "$LASNA_RPC" --private-key "$PRIVATE_KEY" >/dev/null
 echo "  registered; reserve left: $(cast call "$REACTIVE" "reserveBps()(uint16)" --rpc-url "$LASNA_RPC") bps"
-
-echo "4/4 fund callbacks via each proxy's depositTo (reserves are spent before debt accrues)"
-cast send "$BASE_PROXY" "depositTo(address)" "$POOL_BASE" --value "$POOL_FUND" --rpc-url "$BASE_SEPOLIA_RPC" --private-key "$PRIVATE_KEY"
-cast send "$UNI_PROXY" "depositTo(address)" "$POOL_UNI" --value "$POOL_FUND" --rpc-url "$UNICHAIN_SEPOLIA_RPC" --private-key "$PRIVATE_KEY"
 
 cat > deployments.env <<EOF
 REACTIVE=$REACTIVE

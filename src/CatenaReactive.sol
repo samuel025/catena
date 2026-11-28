@@ -14,7 +14,10 @@ import { Mlp } from "./Mlp.sol";
 ///         Pool registry. Pools join with `addPool` at any time (owner-curated, because pool events are trusted input).
 ///         Each pool gets a fixed share of a borrower's total limit, and shares can only be taken from the unallocated
 ///         reserve: an installed quota never has to shrink when a pool joins, so total exposure across pools stays
-///         within the tier limit at every moment. A removed pool keeps its share (it may still hold quotas it was sent).
+///         within the tier limit at every moment. Admission sends the pool its configuration (its starter quota, which is
+///         its share of tier 0); removal sends a pause, which stops all unsecured lending there at once. A removed pool
+///         keeps its share, because it may still hold quotas it was sent. At most MAX_POOLS pools can ever be admitted,
+///         which bounds the callback fan-out of one scoring within the reactive gas limit.
 ///         A pool is either a trusted credit source (its events change scores) or consumer-only (it receives quotas
 ///         and may request syncs, but cannot change anyone's record).
 contract CatenaReactive is AbstractReactive {
@@ -23,6 +26,7 @@ contract CatenaReactive is AbstractReactive {
     error ShareTooLarge(uint16 available);
     error PoolExists();
     error NoSuchPool();
+    error TooManyPools();
 
     uint64 internal constant CALLBACK_GAS = 300_000;
     uint256 internal constant HISTORY_WINDOW = 1 days;
@@ -33,6 +37,13 @@ contract CatenaReactive is AbstractReactive {
     uint256 internal constant DEFAULTED_TOPIC0 = uint256(keccak256("Defaulted(address)"));
     uint256 internal constant SYNC_TOPIC0 = uint256(keccak256("SyncRequested(address)"));
     uint16 public constant MAX_BPS = 10_000;
+    /// @notice Pools ever admitted, removed ones included. Worst case measured for a scoring with a tier change: about
+    ///         390k gas of contract code plus about 28k per callback on Lasna, so 12 pools come to about 730k, with margin
+    ///         under the 900k limit of a reactive transaction (16 would be about 850k).
+    uint256 public constant MAX_POOLS = 12;
+    /// @dev Same as quota callbacks. Observed on Lasna: a callback requested with a 100k gas limit is silently not
+    ///      relayed (no delivery, no failure event), while 200k and 300k are delivered.
+    uint64 internal constant CONFIG_GAS = 300_000;
     /// @notice Reactive-side guard: at most one sync callback per borrower per pool per cooldown, whatever the pool sends.
     uint256 public constant SYNC_COOLDOWN = 10 minutes;
 
@@ -56,6 +67,7 @@ contract CatenaReactive is AbstractReactive {
     event PoolRemoved(uint256 indexed id);
     event TrustChanged(uint256 indexed id, bool trusted);
     event Synced(address indexed borrower, uint256 indexed poolId, uint64 version);
+    event ConfigSent(uint256 indexed poolId, uint256 starterQuota, bool paused, uint64 version);
 
     /// @notice Why the tier changed. Feature ids: 0 on_time, 1 late_ratio, 2 consistency, 3 debt_ratio,
     ///         4 history, 5 recency, NO_REASON none, REASON_DEFAULT the hard default rule.
@@ -90,6 +102,7 @@ contract CatenaReactive is AbstractReactive {
     /// @notice Shares handed out so far, active or removed. Never decreases, so the reserve cannot be issued twice.
     uint16 public allocatedBps;
     mapping(address => mapping(uint256 => uint256)) public lastSyncAt; // borrower => pool id => timestamp
+    mapping(uint256 => uint64) public configVersionOf; // pool id => last configuration version sent
 
     mapping(address => Passport) public passports;
     mapping(bytes32 => bool) public seen; // dedup: chainId, txHash, logIndex
@@ -135,6 +148,7 @@ contract CatenaReactive is AbstractReactive {
     ///         can call the pool's `requestSync` to receive their current quota.
     function addPool(uint256 chainId, address pool, uint16 shareBps, bool trusted) external onlyOwner returns (uint256 id) {
         if (shareBps == 0 || pool == address(0)) revert ZeroShare();
+        if (pools.length >= MAX_POOLS) revert TooManyPools();
         if (shareBps > MAX_BPS - allocatedBps) revert ShareTooLarge(MAX_BPS - allocatedBps);
         bytes32 k = _key(chainId, pool);
         if (poolIndex[k] != 0) revert PoolExists();
@@ -143,6 +157,7 @@ contract CatenaReactive is AbstractReactive {
         id = pools.length - 1;
         poolIndex[k] = id + 1;
         _subscription(chainId, pool, true);
+        _sendConfig(id, starterFor(shareBps), false);
         emit PoolAdded(id, chainId, pool, shareBps, trusted);
     }
 
@@ -153,7 +168,33 @@ contract CatenaReactive is AbstractReactive {
         Pool storage pl = pools[id];
         pl.active = false;
         _subscription(pl.chainId, pl.pool, false);
+        _sendConfig(id, 0, true); // pause: no unsecured lending there, whatever quotas it was sent before
         emit PoolRemoved(id);
+    }
+
+    /// @notice Resend a pool's configuration (for example if the pool could not pay for the first one). Same values,
+    ///         newer version.
+    function resendConfig(uint256 id) external onlyOwner {
+        if (id >= pools.length) revert NoSuchPool();
+        Pool storage pl = pools[id];
+        if (pl.active) _sendConfig(id, starterFor(pl.shareBps), false);
+        else _sendConfig(id, 0, true);
+    }
+
+    function _sendConfig(uint256 id, uint256 starter, bool paused_) internal {
+        uint64 v = ++configVersionOf[id];
+        Pool storage pl = pools[id];
+        SYSTEM.requestCallbackV_1_0(
+            ISystemContract.CallbackConfiguration_V_1_0({
+                chainId: pl.chainId,
+                recipient: pl.pool,
+                gasLimit: CONFIG_GAS,
+                payload: abi.encodeWithSignature(
+                    "configure(address,uint256,bool,uint64)", address(0), starter, paused_, v
+                )
+            })
+        );
+        emit ConfigSent(id, starter, paused_, v);
     }
 
     /// @notice Promote a consumer-only pool to a trusted credit source, or demote one whose reporting is in doubt.
@@ -312,6 +353,8 @@ contract CatenaReactive is AbstractReactive {
     ///      The pool ignores it if it already has this version, so a sync can repair a missed callback but never roll back.
     function _sync(address borrower, uint256 poolId) internal {
         Passport storage p = passports[borrower];
+        // Returning before the cooldown is deliberate: for an unscored wallet nothing is sent, and the cost of the event
+        // itself is already paid when it arrives, so recording a cooldown here would only add a storage write.
         if (p.version == 0) return;
         uint256 last = lastSyncAt[borrower][poolId];
         if (last != 0 && block.timestamp < last + SYNC_COOLDOWN) return;
