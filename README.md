@@ -2,31 +2,78 @@
 
 [![tests](https://github.com/samuel025/catena/actions/workflows/test.yml/badge.svg)](https://github.com/samuel025/catena/actions/workflows/test.yml)
 
-**A credit history that follows you across blockchains.** Built for the Reactive Omni Buildathon (Reactive Meets AI track).
-Test networks and test units only, not production credit scoring.
+### Your repayment record, on every chain. Scored by AI on-chain, enforced across chains in about two seconds.
 
-**Live dashboard: [catena-reactive.vercel.app](https://catena-reactive.vercel.app/)**
+**[Live demo](https://catena-reactive.vercel.app/)** · Built for the Reactive Omni Buildathon, **Reactive Meets AI** track ·
+running on Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ![The Catena dashboard](docs/img/dashboard-hero.png)
 
-## The idea
-**Problem.** Crypto lending asks you to lock up more than you borrow, and a lender on one chain knows nothing about the loans
-you repaid on another.
+## The problem
+DeFi lending has no memory. To borrow 100 you lock up 150, whether you have repaid a hundred loans or none, because a lender
+cannot see who pays back. And the little history that exists is trapped on one chain: repay every loan on Base and a lender
+on Unichain still treats you as a stranger. As liquidity spreads across more chains, every borrower starts from zero on each.
 
-**Catena** keeps one repayment record per wallet across chains, scores it with a small neural network that runs **inside a
-Reactive contract**, and sets how much the wallet may borrow on *each* chain. Repay on time on Base and the updated limit
-lands on Base and Unichain about 1 and 2 seconds later. Default and it drops to zero on both. No off-chain server decides anything.
+## What Catena does
+Catena is a **cross-chain credit layer** that lending pools plug into:
+- **One passport per wallet**, built from loan events on every connected chain.
+- **An AI model scores it inside a Reactive contract.** No oracle, no off-chain server, no model you have to trust blindly.
+- **The result becomes a borrowing limit on every chain.** Repay on Base and the new limit reaches Unichain about two seconds
+  later. Default anywhere and unsecured credit is cut everywhere.
 
-**Why speed matters.** The risk a shared credit record must stop is a race: default on one chain, borrow on another before it
-hears. On Reactive that window is about 2 seconds (measured below), and anything borrowed inside it is capped by the limit
-the other chain already had.
+## Why it needs Reactive
+Without Reactive, cross-chain credit needs a keeper, an oracle or a bridge: someone off-chain to watch one chain and act on
+another, with delay and trust attached. A Reactive contract subscribes to events on several chains and answers with
+callbacks, so the whole loop runs on-chain. Speed is what turns this from reporting into **enforcement**: the attack a
+shared credit record must stop is *default on one chain, borrow on another before it hears*. On Reactive that window is
+about 2 seconds, and anything borrowed inside it is capped by the limit the other chain already had.
+
+```mermaid
+flowchart LR
+  subgraph base["Base Sepolia"]
+    PB["CatenaPool"]
+  end
+  subgraph lasna["Reactive Lasna"]
+    R["CatenaReactive<br/>passport · MLP · hard rules"]
+  end
+  subgraph uni["Unichain Sepolia"]
+    PU["CatenaPool"]
+  end
+  PB -- "Borrowed · Repaid · Defaulted" --> R
+  PU -- "Borrowed · Repaid · Defaulted" --> R
+  R -- "setQuota callback" --> PB
+  R -- "setQuota callback" --> PU
+```
+
+## What makes it different
+- **AI you can audit.** A neural network runs inside the reactive transaction in integer math (about 37k gas). It is
+  bit-exact against its Python spec, monotone by construction (an on-time repayment can never lower a score), and every tier
+  change records which inputs helped and hurt.
+- **AI that cannot break the safety rules.** The model only proposes. Hard rules decide: a default forces zero on every
+  chain, cuts apply at once, raises climb one tier per period.
+- **Credit as a dial, not a switch.** Borrow limit = unsecured quota from history + half of the posted collateral. Good
+  history means less collateral, not all-or-nothing.
+- **A small integration surface.** A pool emits three events and accepts one callback, and the same pool contract runs on
+  every chain. (This prototype registers its pools once, at deployment.)
+- **Tested like an adversary would.** Stateful invariant tests throw random borrows, repayments, defaults and callbacks
+  that arrive late, out of order, twice or never. A mutation check breaks nine safety rules; the tests catch all nine, on
+  every push.
+
+## Proof, not promises
+| | Measured on testnet |
+|---|---|
+| Repayment on Base to new limit on Unichain | **about 2 s** (1 to 3 s over 4 rounds, block timestamps) |
+| One AI inference inside the reactive transaction | **about 37k gas** |
+| A full repayment with callbacks to two chains | **185k to 202k gas** |
+| Tests | **33**, including stateful invariants, **9 of 9** mutations caught, CI on every push |
+
+Every transaction of one full loop is listed in `docs/SUBMISSION.md`, and the dashboard replays it from the chains.
 
 ## Try it
 On the [live dashboard](https://catena-reactive.vercel.app/):
 - **Look up any wallet**: its tier, the limit on each chain, the six inputs the model saw, and every scoring on Lasna, read
   live from the chains.
-- **Live proof**: one recorded loop replayed from on-chain block timestamps (repay on Base, scored on Lasna, new limit on
-  Base after 1 s and Unichain after 2 s).
+- **Live proof**: one recorded loop replayed from on-chain block timestamps, with a stopwatch.
 - **Use your own wallet** (Base Sepolia gas only): borrow 1, repay within 40 s, and watch the new limit land on both chains.
   Or leave the loan unpaid and default on it to see the cut. The page never holds a key.
 
@@ -54,10 +101,8 @@ A 2:14 demo video, assembled from a real run, is built with the scripts in `vide
 | A default blocks the *other* chain at once | **No.** It follows in about 1 to 3 s, bounded by the old quota |
 | A pool that cannot pay for callbacks still receives a cut | **No.** It keeps the old limit until funded (future work: halt unsecured lending while in callback debt) |
 
-**33 Foundry tests**, including Python-vs-Solidity parity over 842-event histories, a monotonicity fuzz, and **stateful
-invariants** (`test/Invariant.t.sol`) that drive three wallets through random borrows, repayments, defaults and callbacks
-delivered late, out of order, twice or never. `script/mutation_check.sh` breaks nine safety rules one at a time; the
-invariant suite alone catches all nine.
+Tests: `test/` (unit, Python-vs-Solidity parity over 842-event histories, monotonicity fuzz, funding, stateful invariants in
+`Invariant.t.sol`); mutation check: `script/mutation_check.sh`.
 
 ## The AI model, honestly
 Trained on synthetic data, the network is about as accurate as a fitted linear formula (66.7% against 65.9% tier accuracy).
