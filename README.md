@@ -2,12 +2,17 @@
 
 [![tests](https://github.com/samuel025/catena/actions/workflows/test.yml/badge.svg)](https://github.com/samuel025/catena/actions/workflows/test.yml)
 
-### Your repayment record, on every chain. Scored by AI on-chain, enforced across chains in about two seconds, in any lending pool that plugs in.
+### Credit that follows a wallet across chains. Scored by an AI model inside a Reactive contract, enforced in every connected lending pool about two seconds later.
 
-**[Live demo](https://catena-reactive.vercel.app/)** · Built for the Reactive Omni Buildathon, **Reactive Meets AI** track ·
-running on Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
+**[Live demo](https://catena-reactive.vercel.app/)** · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
+Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ![The Catena dashboard](docs/img/dashboard-hero.png)
+
+> **Judge it in 2 minutes** on the [live dashboard](https://catena-reactive.vercel.app/):
+> 1. **Live proof:** a real repayment on Base, scored on Lasna, new limit on Unichain **2 s** later, replayed from the chains.
+> 2. **Connect a wallet** (Base Sepolia gas only): borrow 1, repay within 40 s, and watch your limit change on both chains.
+> 3. **Pools in the network:** a lending pool that joined *after* launch received an existing wallet's limit **1 s** after asking.
 
 ## The problem
 DeFi lending has no memory. To borrow 100 you lock up 150, whether you have repaid a hundred loans or none, because a lender
@@ -16,12 +21,16 @@ on Unichain still treats you as a stranger. As liquidity spreads across more cha
 
 ## What Catena does
 Catena is a **cross-chain credit layer** that lending pools plug into, even after launch:
-- **Any lending pool can join a running network** by inheriting one contract. Each gets a fixed share of every wallet's
-  limit from a reserve, so total credit stays within the wallet's limit as pools join.
-- **One passport per wallet**, built from loan events in every connected pool.
+- **One passport per wallet**, built from loan events in every connected pool, on every connected chain.
 - **An AI model scores it inside a Reactive contract.** No oracle, no off-chain server, no model you have to trust blindly.
-- **The result becomes a borrowing limit in every pool.** Repay on Base and the new limit reaches Unichain about two seconds
+- **The score becomes a borrowing limit in every pool.** Repay on Base and the new limit reaches Unichain about two seconds
   later. Default anywhere and unsecured credit is cut everywhere.
+- **Any lending pool can join a running network** by inheriting one contract, without ever letting total credit exceed the
+  wallet's limit.
+
+**Who it's for.** *Lending protocols* on more than one chain, which can lend with less collateral to borrowers with a proven
+record and cut off a defaulter everywhere within seconds. *Borrowers*, whose good history stops being trapped on one chain. *New
+pools*, which start with the network's whole repayment history from day one instead of an empty book.
 
 ## Why it needs Reactive
 Without Reactive, cross-chain credit needs a keeper, an oracle or a bridge: someone off-chain to watch one chain and act on
@@ -58,11 +67,9 @@ flowchart LR
   chain, cuts apply at once, raises climb one tier per period.
 - **Credit as a dial, not a switch.** Borrow limit = unsecured quota from history + half of the posted collateral. Good
   history means less collateral, not all-or-nothing.
-- **Plug in a pool at any time.** A lending pool inherits one contract (`CatenaCredit`), reports three kinds of loan event
-  and reads one limit; its own lending rules stay its own. Pools join a running deployment, each with a fixed share of
-  every wallet's limit taken from a reserve, so **total credit never exceeds the wallet's limit as the network grows**. A
-  late joiner catches up on existing wallets with one sync. Live: an independently written pool joined after deployment
-  and received an existing wallet's limit 1 second after asking ([integration guide](docs/INTEGRATION.md)).
+- **Plug in a pool at any time, safely.** One contract to inherit, three events to report, one limit to read. Each pool
+  gets a fixed share of every wallet's limit from a reserve, Catena configures it by callback, and removing it pauses it,
+  so **total credit never exceeds the wallet's limit as the network grows** ([how](#plug-in-a-lending-pool)).
 - **Tested like an adversary would.** Stateful invariant tests throw random borrows, repayments, defaults, pools joining
   and leaving, and callbacks that arrive late, out of order, twice or never. A mutation check breaks twenty-four safety rules;
   the tests catch all twenty-four, on every push.
@@ -79,13 +86,9 @@ flowchart LR
 Every transaction of both sequences is listed in `docs/SUBMISSION.md`, and the dashboard replays them from the chains.
 
 ## Try it
-On the [live dashboard](https://catena-reactive.vercel.app/):
-- **Look up any wallet**: its tier, the limit on each chain, the six inputs the model saw, and every scoring on Lasna, read
-  live from the chains.
-- **Live proof**: one recorded loop replayed from on-chain block timestamps, with a stopwatch, and the live pool registry
-  with the late-joining pool's sync.
-- **Use your own wallet** (Base Sepolia gas only): borrow 1, repay within 40 s, and watch the new limit land on both chains.
-  Or leave the loan unpaid and default on it to see the cut. The page never holds a key.
+Beyond the 2-minute tour above, the [dashboard](https://catena-reactive.vercel.app/) lets you look up any wallet (its tier,
+limit per chain, the six inputs the model saw and every scoring on Lasna), default on your own loan to see the cut on both
+chains, and read the integration guide. It never holds a key: every action is signed in your wallet.
 
 A 2:14 demo video, assembled from a real run, is built with the scripts in `video/`. It was recorded on the previous
 deployment, before pools could join later; the flow it shows is unchanged.
@@ -151,16 +154,13 @@ Full guide and roadmap (coordinated rebalancing of shares, cheaper fan-out, grad
 | Concurrent draws on several chains stay within the installed quotas (`script/security_test.sh`) | Yes |
 | An older callback cannot overwrite a newer score | Yes, version check in the pool |
 | A default blocks borrowing at once on the pool that sees it | Yes, no callback needed |
-| Credit installed across all pools stays within the wallet's tier limit, including while pools join | Yes (shares only from the reserve; starter quota set by Catena from the share) |
-| A removed pool stops lending unsecured at once | Yes, Catena pauses it by callback |
-| A pool that is not a trusted credit source cannot change anyone's record | Yes (consumer-only pools) |
-| A pool that missed a callback can catch up | Yes, `requestSync`, rate-limited on the pool and on Lasna |
+| Credit across all pools stays within the wallet's limit while pools join and leave | Yes, see [Plug in a lending pool](#plug-in-a-lending-pool) |
+| A pool that missed a callback can catch up | Yes, `requestSync` |
 | A default blocks the *other* chains at once | **No.** It follows in about 1 to 3 s, bounded by the old quota |
 | A pool that cannot pay for callbacks still receives a cut | **No.** It keeps the old limit until funded, then a sync repairs it |
 
 Tests: `test/` (unit, registry, Python-vs-Solidity parity over 842-event histories, monotonicity fuzz, funding, stateful
-invariants in `Invariant.t.sol`); mutation check: `script/mutation_check.sh`. Admission is curated and shares are fixed
-once given; the reasons and the roadmap are in [docs/INTEGRATION.md](docs/INTEGRATION.md).
+invariants in `Invariant.t.sol`); mutation check: `script/mutation_check.sh`.
 
 ## The AI model, honestly
 Trained on synthetic data, the network is about as accurate as a fitted linear formula (66.7% against 65.9% tier accuracy).
@@ -194,9 +194,8 @@ receiving events, so run `script/check_funds.sh` first. Dashboard locally: `cd w
 | CreditLinePool, 20%, joined after deployment | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` |
 | CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` |
 
-Measured: from the event on Base, the quota update lands on Base in 0 to 2 s (mean 1.0 s) and on Unichain in 1 to 3 s
-(mean 2.0 s), by block timestamps (`script/latency.sh`; the recorded loop on this deployment: +1 s and +2 s). The previous
-deployments are archived in `deployments.v*.env`.
+Earlier deployments are archived in `deployments.v*.env`. Latency method: `script/latency.sh` (block timestamps, 1 s
+resolution; mean 1.0 s to the same chain, 2.0 s to the other).
 
 ## Repository
 | Path | What |
