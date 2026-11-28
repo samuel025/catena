@@ -1,5 +1,7 @@
 # Catena
 
+[![tests](https://github.com/samuel025/catena/actions/workflows/test.yml/badge.svg)](https://github.com/samuel025/catena/actions/workflows/test.yml)
+
 **A credit history that follows you across blockchains.** Built for the Reactive Omni Buildathon (Reactive Meets AI track).
 Test networks and test units only, not production credit scoring.
 

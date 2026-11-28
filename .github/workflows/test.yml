@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  forge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: forge-std (same version as local development)
+        run: git clone --depth 1 --branch v1.17.0 https://github.com/foundry-rs/forge-std lib/forge-std
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.2.3
+      - name: Build
+        run: forge build --sizes
+      - name: Test (unit, parity, fuzz, invariants)
+        run: forge test -vv
+      - name: Mutation check (the tests must catch nine broken safety rules)
+        run: script/mutation_check.sh
