@@ -104,6 +104,44 @@ deployment, before pools could join later; the flow it shows is unchanged.
 
 ![After a default: unsecured credit removed on both chains](docs/img/dashboard-default.png)
 
+## Plug in a lending pool
+A pool keeps its own lending rules (collateral, terms, interest). To use Catena it inherits one contract, reports three
+kinds of loan event and reads one limit. It can join a network that is already running.
+
+**1. Inherit the kit.** `starter` comes from `starterFor(share)` on the Catena contract: the pool's share of the tier-0 limit.
+```solidity
+contract MyPool is CatenaCredit {
+    constructor(IPayable proxy, address catena, uint256 starter)
+        CatenaCredit(proxy, catena, starter) {}
+}
+```
+**2. Report loan events and read the limit.**
+```solidity
+_reportBorrowed(borrower, amount, dueAt);
+_reportRepaid(borrower, amount, late);
+_reportDefault(borrower);                 // also blocks unsecured credit here at once
+uint256 limit = unsecuredLimit(borrower); // what this pool may lend without collateral
+```
+**3. Get admitted.** The operator calls `addPool(chainId, pool, shareBps, trusted)` on Lasna (`script/add_pool.sh`); the
+share comes out of the unallocated reserve and existing pools are untouched. Borrowers the new pool has not seen call
+`requestSync()` to receive their current limit.
+
+**Live example.** `CreditLinePool` (`src/examples/`), written independently of `CatenaPool` (no collateral, one draw repaid
+in full, lender-only defaults), joined the running deployment with 20% of the limit. A wallet it had never seen asked for a
+sync and received its share (4) one second later. Every transaction is in `docs/SUBMISSION.md`.
+
+**Why it stays safe as pools join**
+| Rule | Why |
+|---|---|
+| Admission is curated | Pool events are trusted input: a pool reporting false repayments could raise credit everywhere |
+| Credit source or consumer only | A new integration can lend against Catena limits without being able to change anyone's record |
+| Shares come only from the reserve, and are never reissued | Installed limits never have to shrink when a pool joins, so total credit stays within the wallet's limit at every moment |
+| Starter limit = share × tier-0 limit | Otherwise every new pool would add a full starter limit for wallets with no history |
+| Syncs rate-limited in the pool and on Lasna | Every event costs the reactive contract gas; a misbehaving pool can also be removed |
+| A sync never changes a record | It only resends the current limit, so it repairs a missed callback but never rolls anything back |
+
+Full guide and roadmap (coordinated rebalancing of shares, cheaper fan-out, graded trust): [docs/INTEGRATION.md](docs/INTEGRATION.md).
+
 ## Safety
 | Guarantee | Holds? |
 |---|---|
