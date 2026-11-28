@@ -145,6 +145,30 @@
   .flash { animation:flash 1.6s var(--ease); } @keyframes flash { from { box-shadow:0 0 0 3px var(--ember); } to { box-shadow:0 0 0 3px transparent; } }
   .status { color:var(--pewter); font-size:12px; margin-top:20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; } .toggle { display:inline-flex; gap:6px; align-items:center; cursor:pointer; } .toggle input { accent-color:var(--ember); }
 
+  /* live proof */
+  .proof { padding:80px 0 32px; scroll-margin-top:64px; }
+  .proof h2 { font-size:clamp(28px,4vw,48px); letter-spacing:-.025em; line-height:1.2; font-weight:600; margin:0 0 12px; max-width:22ch; }
+  .proof > .wrap > p { color:var(--graphite); max-width:60ch; margin:0 0 32px; font-size:18px; }
+  .proof .card { border:1px solid var(--fog); }
+  .watch { display:flex; align-items:baseline; gap:10px; margin:2px 0 18px; }
+  .watch b { font-size:64px; line-height:1; font-weight:600; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .watch span { color:var(--pewter); font-size:14px; }
+  .tl { list-style:none; margin:0; padding:0; }
+  .tl li { display:grid; grid-template-columns:18px 1fr auto; gap:12px; align-items:start; padding:11px 0; border-top:1px solid var(--fog); transition:opacity .3s; }
+  .tl li:first-child { border-top:0; }
+  .tl li.off { opacity:.35; }
+  .tl .mk { width:10px; height:10px; border-radius:50%; margin-top:6px; background:var(--mist); transition:background .2s, box-shadow .2s; }
+  .tl li.on .mk { background:var(--ink); } .tl li.hit .mk { background:var(--ember); box-shadow:0 0 0 4px rgba(255,89,0,.18); }
+  .tl b { font-weight:600; font-size:15px; display:block; } .tl small { color:var(--pewter); font-size:12.5px; display:block; margin-top:2px; }
+  .tl .t { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; } .tl .t small { font-weight:500; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .btn.dark { background:var(--ink); } .btn.line { background:var(--paper); color:var(--ink); border:1px solid var(--mist); }
+  .btn:disabled { opacity:.4; cursor:not-allowed; transform:none; filter:none; }
+  .btn.sm { min-height:40px; font-size:14px; padding:8px 14px; }
+  .wlog { margin-top:14px; font-size:13px; color:var(--graphite); min-height:20px; }
+  .wlog a { color:var(--ink); }
+  @media (max-width:860px){ .watch b { font-size:48px; } }
+
   /* how it works */
   .how { padding:80px 0; } .how h2 { font-size:clamp(28px,4vw,48px); letter-spacing:-.025em; line-height:1.2; font-weight:600; margin:0 0 12px; max-width:20ch; } .how > .wrap > p { color:var(--graphite); max-width:56ch; margin:0 0 40px; font-size:18px; }
   .how-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
@@ -175,7 +199,7 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#000"/><path d="M12 12.5a4.5 4.5 0 0 1 4.5-4.5H18v3h-1.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H18v3h1.5a4.5 4.5 0 0 0 0-9" fill="none" stroke="#ff5900" stroke-width="2.4" stroke-linecap="round"/></svg>
     Catena
   </a>
-  <div class="navlinks"><a href="#passport" class="hide-s">Passport</a><a href="#how" class="hide-s">How it works</a><div class="pills" id="pills" aria-label="Network status"></div></div>
+  <div class="navlinks"><a href="#passport" class="hide-s">Passport</a><a href="#proof" class="hide-s">Live proof</a><a href="#how" class="hide-s">How it works</a><div class="pills" id="pills" aria-label="Network status"></div></div>
 </div></nav>
 
 <header class="wrap hero" id="top">
@@ -220,6 +244,32 @@
   </div>
 </section>
 
+<section class="proof" id="proof">
+  <div class="wrap">
+    <h2 class="io">Seconds from one chain to the other.</h2>
+    <p class="io">The risk a shared credit record has to stop is a race: default on one chain, borrow on another before it hears. Here is how long that window is, read straight from the chains.</p>
+    <div class="grid">
+      <section class="card c7">
+        <div class="label">One recorded loop <span class="aside" id="loopWho"></span></div>
+        <div class="watch"><b id="loopWatch">–</b><span id="loopWatchSub">reading the chains…</span></div>
+        <ul class="tl" id="loopTl"></ul>
+        <div class="row" style="margin-top:16px"><button class="btn sm line" id="loopReplay" disabled>Replay</button><span class="muted" style="font-size:12.5px">Times are block timestamps, which have one-second resolution. Each chain keeps its own clock, so they can differ by about a second.</span></div>
+      </section>
+      <section class="card c5">
+        <div class="label">Try it with your wallet <span class="aside">Base Sepolia</span></div>
+        <ol class="muted" style="margin:0 0 14px;padding-left:20px;line-height:1.6">
+          <li><b style="color:var(--ink)">Borrow 1.</b> A new wallet starts with a limit of 2 on each chain.</li>
+          <li><b style="color:var(--ink)">Repay within 40 seconds</b>, so it counts as on time.</li>
+          <li><b style="color:var(--ink)">Watch the limit change on both chains.</b> A stopwatch times the callbacks, and the passport above switches to your wallet.</li>
+        </ol>
+        <p class="muted" style="margin:0 0 16px;font-size:13px">Amounts are test units: the pools only keep accounts, so no tokens move. You need a little Base Sepolia ETH for gas.</p>
+        <div id="wbox"></div>
+        <div class="wlog" id="wlog" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+</section>
+
 <section class="how" id="how">
   <div class="wrap">
     <h2 class="io">A score that follows you across chains.</h2>
@@ -252,8 +302,9 @@
 
 <script type="module">
   import { ethers } from "https://esm.sh/ethers@6.13.4";
-  import { CONFIG } from "./config.js";
-  import { makeReader, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js";
+  import { CONFIG } from "./config.js?v=2";
+  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=2";
+  import { LOOP } from "./loop.js?v=2";
 
   const reader = makeReader(ethers, CONFIG);
   const $ = (id) => document.getElementById(id);
@@ -432,6 +483,175 @@
     const cp = $("copy"); if (cp) cp.onclick = (e) => { e.preventDefault(); navigator.clipboard?.writeText(current).then(() => toast("Address copied")); };
     first = false;
   }
+
+  // ---------- live proof: one recorded loop, read from the chains
+  const CHAIN = { base: "Base Sepolia", unichain: "Unichain Sepolia", lasna: "Reactive Lasna" };
+  const txLink = (chain, tx, text) => `<a class="mono link" href="${CONFIG.chains[chain].explorer}tx/${tx}" target="_blank" rel="noopener">${text || short(tx, 6, 4)}</a>`;
+  const dtText = (r) => r.origin ? "0 s" : r.dt < 0 && r.chain !== "lasna" ? `${-r.dt} s before` : r.dt <= 0 ? "≈ 0 s" : `+${r.dt} s`;
+  let loopRows = null, loopRun = 0;
+
+  function paintLoop(t) {
+    $("loopTl").innerHTML = loopRows.map((r) => {
+      const state = (r.dt < 0 && r.chain !== "lasna") || r.origin ? "on" : t === null ? "off" : t >= Math.max(r.dt, 0) ? (r.dt === loopEnd() ? "hit" : "on") : "off";
+      return `<li class="${state}"><i class="mk"></i><div><b>${r.label}</b><small>${CHAIN[r.chain]} · block ${r.block.toLocaleString()} · ${txLink(r.chain, r.tx)}${r.ok ? "" : " · failed"}</small><small>${r.sub}</small></div><div class="t">${dtText(r)}</div></li>`;
+    }).join("");
+  }
+  const loopEnd = () => Math.max(...loopRows.map((r) => r.dt));
+
+  function playLoop() {
+    const end = loopEnd(), run = ++loopRun, t0 = performance.now();
+    $("loopWatchSub").textContent = "from the repayment on Base";
+    if (reduced) { $("loopWatch").textContent = `${end} s`; $("loopWatchSub").textContent = "from the repayment on Base to the new limit on Unichain"; return paintLoop(end); }
+    (function frame(now) {
+      if (run !== loopRun) return;
+      const t = Math.max(0, Math.min(end, (now - t0) / 1000));
+      $("loopWatch").textContent = t.toFixed(1) + " s";
+      paintLoop(t);
+      if (t < end) requestAnimationFrame(frame);
+      else { $("loopWatch").textContent = `${end} s`; $("loopWatchSub").textContent = "from the repayment on Base to the new limit on Unichain"; }
+    })(t0);
+  }
+
+  $("loopWho").innerHTML = `wallet <a class="mono link" href="?w=${LOOP.wallet}">${short(LOOP.wallet)}</a>`;
+  reader.traceLoop(LOOP).then((rows) => {
+    loopRows = rows; paintLoop(null); $("loopReplay").disabled = false;
+    const seen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seen.disconnect(); playLoop(); } }, { threshold: 0.4 });
+    seen.observe($("loopTl"));
+  }).catch((e) => { $("loopWatchSub").textContent = "Could not read the recorded loop (" + (e.shortMessage || e.message) + ")."; });
+  $("loopReplay").onclick = playLoop;
+
+  // ---------- try it with your wallet (Base Sepolia). The page never holds a key: every write is signed in the wallet.
+  const BASE_HEX = "0x14a34"; // 84532
+  const UNIT = 10n ** 18n;
+  let wal = null, wstate = null, wbusy = false, wtimer = null;
+  const wlog = (html) => { $("wlog").innerHTML = html; };
+  const errText = (e) => e?.code === "ACTION_REJECTED" || e?.code === 4001 ? "Cancelled in the wallet." : (e?.shortMessage || e?.reason || e?.message || String(e));
+
+  function renderWallet() {
+    if (!window.ethereum) {
+      $("wbox").innerHTML = `<div class="note">No browser wallet found. Install one, such as MetaMask, to try this. The recorded loop on the left is read live either way.</div>`;
+      return;
+    }
+    if (!wal) {
+      $("wbox").innerHTML = `<button class="btn dark" id="wconnect">Connect wallet</button>`;
+      $("wconnect").onclick = connect;
+      return;
+    }
+    const s = wstate, now = Math.floor(Date.now() / 1000);
+    const blocked = s && s.flagged && s.owed > 0n;
+    const canBorrow = s && !wbusy && !blocked && s.owed + UNIT <= s.limit;
+    const canRepay = s && !wbusy && s.owed > 0n;
+    const defaultAt = s ? s.due + s.grace : 0;
+    const canDefault = s && !wbusy && s.owed > 0n && !s.flagged && now > defaultAt;
+    const owedTxt = s ? fmt(Number(s.owed / (UNIT / 100n)) / 100) : "…";
+    const due = s && s.owed > 0n ? (now <= s.due ? `<b style="color:var(--ember)">${s.due - now} s left</b> to repay on time` : now <= defaultAt ? `overdue: a repayment now counts as late` : `overdue: a default can now be flagged`) : "nothing owed";
+    $("wbox").innerHTML = `
+      <div class="kv" style="border-top:0;padding-top:0"><span>Wallet</span><span><a class="mono link" href="?w=${wal.addr}">${short(wal.addr)}</a> · <a href="#" class="link" id="wdisc">Disconnect</a></span></div>
+      <div class="kv"><span>Owed on Base</span><span>${owedTxt} · ${due}</span></div>
+      <div class="kv"><span>Borrow limit on Base</span><span>${s ? fmt(Number(s.limit / (UNIT / 100n)) / 100) : "…"}${s && s.version === 0 ? " (starter)" : ""}</span></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn sm" id="wborrow" ${canBorrow ? "" : "disabled"}>Borrow 1</button>
+        <button class="btn sm dark" id="wrepay" ${canRepay ? "" : "disabled"}>${s && s.owed > 0n ? `Repay ${owedTxt}` : "Repay"}</button>
+        <button class="btn sm line" id="wdefault" ${canDefault ? "" : "disabled"}>Default on this loan</button>
+      </div>
+      <p class="muted" style="margin:12px 0 0;font-size:12.5px">${s && s.owed > 0n && !canDefault && !s.flagged && now <= defaultAt
+        ? `Want to see what happens when a borrower doesn't pay? Leave this loan unpaid: you can default on it in ${defaultAt - now + 1} s.`
+        : "Default on this loan shows what happens when a borrower doesn't pay: credit is cut to zero on both chains. It is permanent for this wallet, so use a spare one."}</p>`;
+    $("wdisc").onclick = (e) => { e.preventDefault(); if (!wbusy) disconnect(); };
+    $("wborrow").onclick = () => act("borrow");
+    $("wrepay").onclick = () => act("repay");
+    $("wdefault").onclick = () => act("markDefault");
+  }
+
+  async function refreshWallet() {
+    if (!wal) return;
+    try { wstate = await reader.poolState("base", wal.addr); } catch { /* keep the last state */ }
+    if (!wbusy) renderWallet();
+  }
+
+  async function connect() {
+    try {
+      const [a] = await window.ethereum.request({ method: "eth_requestAccounts" });
+      wal = { addr: ethers.getAddress(a) };
+      if (!connect.hooked && (connect.hooked = true)) window.ethereum.on?.("accountsChanged", (accs) => { wal = accs[0] ? { addr: ethers.getAddress(accs[0]) } : null; wstate = null; clearInterval(wtimer); if (wal) wtimer = setInterval(refreshWallet, 3000); refreshWallet(); renderWallet(); if (wal) load(wal.addr, false); });
+      load(wal.addr, false);
+      renderWallet(); refreshWallet();
+      clearInterval(wtimer); wtimer = setInterval(refreshWallet, 3000);
+    } catch (e) { wlog(errText(e)); }
+  }
+
+  async function onBase() {
+    const id = await window.ethereum.request({ method: "eth_chainId" });
+    if (id === BASE_HEX) return;
+    const sw = () => window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: BASE_HEX }] });
+    try {
+      await sw();
+    } catch (e) {
+      if (e?.code === 4001) throw e; // the visitor said no
+      // Wallets report "unknown chain" in different ways (4902, a wrapped 4902 inside -32603, or only a message),
+      // so for anything except a refusal, add Base Sepolia and switch again.
+      wlog("Adding Base Sepolia to your wallet…");
+      await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: BASE_HEX, chainName: "Base Sepolia", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: [CONFIG.chains.base.rpc], blockExplorerUrls: [CONFIG.chains.base.explorer.replace(/\/$/, "")] }] });
+      if ((await window.ethereum.request({ method: "eth_chainId" })) !== BASE_HEX) await sw();
+    }
+  }
+
+  async function disconnect() {
+    // A page cannot force a wallet to disconnect; ask it to drop this site's permission where supported, then forget it.
+    try { await window.ethereum.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] }); } catch { /* not supported: forgetting locally is enough */ }
+    clearInterval(wtimer); wal = null; wstate = null; wlog("Disconnected.");
+    renderWallet();
+  }
+
+  async function act(kind) {
+    if (wbusy || !wal) return;
+    if (kind === "markDefault" && !confirm("Default on this loan? This is permanent for this wallet in Catena: its unsecured credit drops to zero on both chains, and only collateral can back new loans. Use a spare wallet.")) return;
+    wbusy = true; renderWallet();
+    try {
+      await onBase();
+      const signer = await new ethers.BrowserProvider(window.ethereum).getSigner();
+      const pool = new ethers.Contract(CONFIG.chains.base.pool, POOL_WRITE_ABI, signer);
+      // Versions and the Unichain head before sending, so the watcher knows which callback is new.
+      const [vb, vu, uniHead] = await Promise.all([
+        reader.poolState("base", wal.addr).then((s) => s.version),
+        reader.poolState("unichain", wal.addr).then((s) => s.version),
+        reader.providers.unichain.getBlockNumber(),
+      ]);
+      wlog("Confirm in your wallet…");
+      const tx = kind === "borrow" ? await pool.borrow(UNIT) : kind === "repay" ? await pool.repay((await reader.poolState("base", wal.addr)).owed) : await pool.markDefault(wal.addr);
+      wlog(`Sent ${txLink("base", tx.hash)}. Waiting for Base to include it…`);
+      const rc = await tx.wait();
+      if (kind === "borrow") {
+        wlog(`Borrowed 1 on Base (${txLink("base", rc.hash)}). <b>Now press Repay within 40 s.</b> A borrow alone does not change the score; the repayment does.`);
+      } else {
+        await watchCallbacks(rc, { base: vb, unichain: vu }, { base: { from: rc.blockNumber }, unichain: { from: Math.max(0, uniHead - 2) } }, kind);
+      }
+    } catch (e) { wlog(errText(e)); }
+    wbusy = false; refreshWallet();
+  }
+
+  /** Waits for the new QuotaSet on both pools and reports when each landed, by block timestamp. */
+  async function watchCallbacks(rc, v0, from, kind) {
+    const T0 = await reader.blockTime("base", rc.blockNumber);
+    const got = {}, start = performance.now(), what = kind === "repay" ? "Repaid" : "Defaulted";
+    const line = () => {
+      const part = (c) => got[c] ? `<b>${CHAIN[c]}</b> +${got[c].ts - T0} s (${txLink(c, got[c].tx, "callback")}, quota ${fmt(Number(got[c].quota / (UNIT / 100n)) / 100)})` : `<b>${CHAIN[c]}</b> waiting`;
+      return `${what} on Base (${txLink("base", rc.hash)}). ${part("base")} · ${part("unichain")}`;
+    };
+    const tick = setInterval(() => { if (!(got.base && got.unichain)) wlog(line() + ` · ${((performance.now() - start) / 1000).toFixed(1)} s on this page's clock`); }, 100);
+    try {
+      while (!(got.base && got.unichain) && performance.now() - start < 120000) {
+        for (const c of ["base", "unichain"]) if (!got[c]) got[c] = await reader.quotaSetAfter(c, wal.addr, v0[c], from[c]).catch(() => null);
+        if (!(got.base && got.unichain)) await new Promise((r) => setTimeout(r, 1000));
+      }
+    } finally { clearInterval(tick); }
+    wlog(line() + (got.base && got.unichain
+      ? `. Times are block timestamps after the ${kind === "repay" ? "repayment" : "default"} on Base (one-second resolution, separate chain clocks).`
+      : ". Not both callbacks within two minutes; the network may be slow or the reactive contract may need funds. The passport above keeps updating."));
+    toast(got.unichain ? `New limit on Unichain ${got.unichain.ts - T0} s after the ${kind === "repay" ? "repayment" : "default"}` : "Still waiting for a callback");
+  }
+
+  renderWallet();
 </script>
 </body>
 </html>

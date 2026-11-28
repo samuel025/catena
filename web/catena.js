@@ -15,6 +15,16 @@ const POOL_ABI = [
   "function collateral(address) view returns (uint256)",
   "function borrowLimit(address) view returns (uint256)",
   "function defaultFlagged(address) view returns (bool)",
+  "function dueAt(address) view returns (uint256)",
+  "function GRACE() view returns (uint256)",
+  "function LOAN_PERIOD() view returns (uint256)",
+  "event QuotaSet(address indexed borrower,uint256 quota,uint64 version)",
+];
+/** Write functions, used only through the visitor's own wallet. */
+export const POOL_WRITE_ABI = [
+  "function borrow(uint256 amount)",
+  "function repay(uint256 amount)",
+  "function markDefault(address borrower)",
 ];
 
 export const S = 1024;
@@ -106,5 +116,43 @@ export function makeReader(ethers, cfg) {
     const v = (x) => (x.status === "fulfilled" ? x.value : null);
     return { lasna: v(l), base: v(b), unichain: v(u) };
   }
-  return { readWallet, recentScores, heads };
+  const providers = { lasna, base, unichain: uni };
+  const pools = { base: poolBase, unichain: poolUni };
+  const blockTime = async (chain, bn) => (await providers[chain].getBlock(bn)).timestamp;
+
+  /** Reads each recorded transaction and its block time. Offsets are seconds after the origin step's block. */
+  async function traceLoop(loop) {
+    const rows = await Promise.all(loop.steps.map(async (s) => {
+      const rc = await providers[s.chain].getTransactionReceipt(s.tx);
+      if (!rc) throw new Error("transaction not found: " + s.tx);
+      return { ...s, block: rc.blockNumber, ok: rc.status === 1, ts: await blockTime(s.chain, rc.blockNumber) };
+    }));
+    const t0 = rows.find((r) => r.origin).ts;
+    return rows.map((r) => ({ ...r, dt: r.ts - t0 }));
+  }
+
+  /** Pool state needed to decide which wallet actions are possible right now. */
+  async function poolState(chain, addr) {
+    const p = pools[chain];
+    const [owed, limit, due, grace, version, flagged] = await Promise.all([p.owed(addr), p.borrowLimit(addr), p.dueAt(addr), p.GRACE(), p.scoreVersion(addr), p.defaultFlagged(addr)]);
+    return { owed, limit, due: Number(due), grace: Number(grace), version: Number(version), flagged };
+  }
+
+  /** First QuotaSet for `addr` on `chain` with a version above `v0`, scanning forward from `cursor.from`; null if none
+   *  yet. Public RPCs cap eth_getLogs at 200 blocks and Base makes about 4 blocks a second, so each call scans at most
+   *  200 blocks and advances the cursor; call it again to keep going. */
+  async function quotaSetAfter(chain, addr, v0, cursor) {
+    const p = pools[chain];
+    const head = await providers[chain].getBlockNumber();
+    while (cursor.from <= head) {
+      const to = Math.min(head, cursor.from + 199);
+      const logs = await p.queryFilter(p.filters.QuotaSet(addr), cursor.from, to);
+      const hit = logs.find((l) => Number(l.args.version) > v0);
+      if (hit) return { block: hit.blockNumber, tx: hit.transactionHash, ts: await blockTime(chain, hit.blockNumber), quota: hit.args.quota, version: Number(hit.args.version) };
+      cursor.from = to + 1;
+    }
+    return null;
+  }
+
+  return { readWallet, recentScores, heads, traceLoop, poolState, quotaSetAfter, providers, blockTime };
 }

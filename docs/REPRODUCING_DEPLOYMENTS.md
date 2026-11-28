@@ -48,3 +48,13 @@ that differ. Each pool's runtime code embeds immutables (`_SERVICE_PROVIDER`, `_
   service-side problem, not a source mismatch, but we have not been able to confirm that with the Sourcify team.
 - **Reactscan**: no verification API was found. Blockscout-style endpoints returned 404.
 - **Next step if time allows**: ask the Reactive team whether they have a manual verification route.
+
+## On-chain runtime code hashes (`cast codehash`)
+| Contract | Code hash |
+|---|---|
+| CatenaReactive (Lasna) | `0xd1f91338d147aecff7e173a890a064825537a7e92e7944c65205160aff5ed68b` |
+| CatenaPool (Base Sepolia) | `0x66625c7f5393ac3b4553c5a2e1326321573a7d553e8cfaea9caaa798ce38bbc5` |
+| CatenaPool (Unichain Sepolia) | `0x8993ca04bdcc10880c85b2a67732d3d7efeef40250ca4cdce7b9599023fbc9ae` |
+
+The pools differ by hash because immutables (proxy address, reactive sender, timers) are embedded in the runtime code, so a
+local build matches only after masking them. This is evidence for a reviewer, not verification.
