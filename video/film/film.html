@@ -1,0 +1,151 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+:root{--ember:#ff5900;--ink:#0a0b0d;--paper:#fff;--fog:#f3f3f7;--mist:#b9bbc6;--steel:#8b8d98;--pewter:#6f737b;--graphite:#60646c;--night:#0a0d12;--night2:#141922}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#fff}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink);letter-spacing:-.015em;-webkit-font-smoothing:antialiased;font-feature-settings:"ss03","cv01","cv10"}
+#stage{position:absolute;inset:0;overflow:hidden}
+.scene{position:absolute;inset:0;opacity:0}
+.a{position:absolute}
+.mono{font-family:"JetBrains Mono",monospace;letter-spacing:0}
+.h1{font-size:84px;font-weight:600;letter-spacing:-.035em;line-height:1.02}
+.h2{font-size:60px;font-weight:600;letter-spacing:-.03em;line-height:1.05}
+.h3{font-size:34px;font-weight:600;letter-spacing:-.02em}
+.eyebrow{font-size:20px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--pewter)}
+.muted{color:var(--graphite)}
+.ember{color:var(--ember)}
+.card{background:#fff;border-radius:22px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 18px 50px -18px rgba(20,25,35,.18)}
+.dcard{background:var(--night2);border:1px solid #232a36;border-radius:22px}
+.chip{display:inline-flex;align-items:center;gap:12px;padding:12px 22px;border-radius:14px;background:var(--fog);font-size:24px;font-weight:500;white-space:nowrap}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--ember);display:inline-block}
+.word{display:inline-block;margin-right:.24em}
+.u{position:relative;white-space:nowrap}
+.u i{position:absolute;left:0;right:0;bottom:.02em;height:.09em;background:var(--ember);border-radius:3px;transform-origin:left}
+#chrome{position:absolute;inset:0;pointer-events:none}
+#logo{left:64px;top:46px;display:flex;align-items:center;gap:14px;font-size:28px;font-weight:600;letter-spacing:-.02em}
+#chap{right:64px;top:54px;font-size:18px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+#prog{left:0;bottom:0;height:5px;background:var(--ember)}
+#cap{left:0;right:0;bottom:46px;text-align:center;font-size:30px;font-weight:500;letter-spacing:-.01em}
+#cap span{transition:none}
+svg text{font-family:Inter,system-ui,sans-serif}
+.node{fill:#fff;stroke:var(--mist);stroke-width:1.5}
+</style></head>
+<body><div id="stage"></div>
+<div id="chrome">
+  <div class="a" id="logo"><svg width="42" height="42" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#000"/><path d="M12 12.5a4.5 4.5 0 0 1 4.5-4.5H18v3h-1.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H18v3h1.5a4.5 4.5 0 0 0 0-9" fill="none" stroke="#ff5900" stroke-width="2.4" stroke-linecap="round"/></svg><span id="logotxt">Catena</span></div>
+  <div class="a" id="chap"></div>
+  <div class="a" id="cap"></div>
+  <div class="a" id="prog"></div>
+</div>
+<script src="data.js"></script>
+<script>
+// ------------------------------------------------------------------ timing
+const TM = window.TM, ORDER = Object.keys(TM.starts);
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const SC = {}; ORDER.forEach((s, i) => SC[s] = [TM.starts[s], i + 1 < ORDER.length ? TM.starts[ORDER[i + 1]] : TM.end + 2.4]);
+SC[ORDER[0]][0] = 0;
+const END = TM.end + 2.4;
+const MISSING = [];
+// time of the n-th occurrence (1-based) of a word or phrase inside a scene
+function cue(scene, phrase, n = 1, off = 0) {
+  const ws = TM.words.filter(w => w.s === scene), q = phrase.split(/\s+/).map(norm);
+  let seen = 0;
+  for (let i = 0; i < ws.length; i++) {
+    let ok = true;
+    for (let k = 0; k < q.length; k++) { const w = ws[i + k]; if (!w || !(w.w === q[k] || (k === q.length - 1 && w.w.startsWith(q[k])))) { ok = false; break; } }
+    if (ok && ++seen === n) return ws[i].t + off;
+  }
+  MISSING.push(scene + ":" + phrase); return SC[scene][0] + off;
+}
+// ------------------------------------------------------------------ tween engine
+const E = { lin: p => p, out: p => 1 - Math.pow(1 - p, 3), in: p => p * p * p, io: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
+  back: p => { const c = 1.6; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }, expo: p => p === 1 ? 1 : 1 - Math.pow(2, -10 * p) };
+const TW = new Map(), LOOPS = [];
+function T(sel, at, dur, props, opt = {}) {
+  const els = typeof sel === "string" ? [...document.querySelectorAll(sel)] : [].concat(sel);
+  if (!els.length) console.warn("no el", sel);
+  els.forEach((el, i) => { if (!TW.has(el)) TW.set(el, []); TW.get(el).push({ at: at + (opt.st || 0) * i, dur, props, ease: E[opt.ease || "out"] }); });
+}
+const lerp = (a, b, p) => a + (b - a) * p, clamp = p => Math.max(0, Math.min(1, p));
+function apply(el, s) {
+  if ("o" in s) el.style.opacity = s.o;
+  if ("x" in s || "y" in s || "s" in s || "r" in s || "sx" in s) el.style.transform = `translate(${s.x || 0}px,${s.y || 0}px) scale(${"s" in s ? s.s : 1}) ${"sx" in s ? `scaleX(${s.sx})` : ""} rotate(${s.r || 0}deg)`;
+  if ("w" in s) el.style.width = s.w + "%";
+  if ("blur" in s) el.style.filter = `blur(${s.blur}px)`;
+  if ("draw" in s) { const L = el._len || (el._len = el.getTotalLength()); el.style.strokeDasharray = L; el.style.strokeDashoffset = L * (1 - s.draw); }
+  if ("num" in s) el.textContent = (el._pre || "") + s.num.toFixed(el._dec || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (el._suf || "");
+}
+function seek(t) {
+  // scenes: cross-fade with a slight lift
+  ORDER.forEach((name, i) => {
+    const [a, b] = SC[name], el = document.getElementById(name), fi = i === 0 ? 1 : clamp((t - a + .2) / .5), fo = i === ORDER.length - 1 ? 1 : 1 - clamp((t - b + .25) / .45);
+    const v = Math.min(fi, fo); el.style.opacity = v; el.style.display = v <= 0.001 ? "none" : "block";
+    el.style.transform = `translateY(${(1 - E.out(fi)) * 24 - (1 - fo) * 18}px) scale(${1 - (1 - fo) * .015})`;
+  });
+  for (const [el, list] of TW) {
+    const s = {};
+    for (const tw of list) for (const k in tw.props) {
+      const [f, to] = tw.props[k];
+      if (!(k in s)) s[k] = f;
+      if (t >= tw.at) s[k] = lerp(f, to, tw.ease(clamp((t - tw.at) / (tw.dur || 1e-6))));
+    }
+    apply(el, s);
+  }
+  LOOPS.forEach(f => f(t));
+  chrome(t);
+}
+// ------------------------------------------------------------------ helpers
+const stage = document.getElementById("stage");
+function scene(id, bg, html) { const s = document.createElement("section"); s.className = "scene"; s.id = id; s.style.background = bg; s.innerHTML = html; stage.appendChild(s); s._bg = bg; return s; }
+const words = (txt, cls = "") => txt.split(" ").map(w => `<span class="word ${cls}">${w}</span>`).join("");
+function numEl(sel, dec, pre = "", suf = "") { document.querySelectorAll(sel).forEach(e => { e._dec = dec; e._pre = pre; e._suf = suf; }); }
+function along(path, dot, at, dur, ease = "io", opt = {}) {
+  const P = document.querySelector(path), D = document.querySelector(dot), L = P.getTotalLength();
+  LOOPS.push(t => { const p = clamp((t - at) / dur), q = E[ease](p); const pt = P.getPointAtLength(opt.rev ? L * (1 - q) : L * q);
+    D.setAttribute("cx", pt.x); D.setAttribute("cy", pt.y); D.style.opacity = (t < at || p >= 1) ? 0 : Math.min(1, p * 8, (1 - p) * 8); });
+}
+const DARK = { S3: 1, S8: 1 };
+function chrome(t) {
+  let name = ORDER[0]; for (const s of ORDER) if (t >= SC[s][0] - .1) name = s;
+  // darkness, blended over the scene change
+  const idx = ORDER.indexOf(name), prev = ORDER[idx - 1];
+  const blend = clamp((t - SC[name][0] + .2) / .5), d = (prev ? (DARK[prev] || 0) : 0) * (1 - blend) + (DARK[name] || 0) * blend;
+  const c = Math.round(lerp(10, 245, d)); const ink = `rgb(${c},${c},${Math.round(lerp(13, 247, d))})`;
+  document.getElementById("logotxt").style.color = ink;
+  document.querySelector("#logo rect").setAttribute("fill", d > .5 ? "#fff" : "#000");
+  const chap = document.getElementById("chap"); chap.textContent = CHAP[name] || ""; chap.style.color = d > .5 ? "#8b8d98" : "#6f737b";
+  chap.style.opacity = name === "S9" ? 0 : 1;
+  document.getElementById("logo").style.opacity = name === "S9" || (name === "S2" && t < cue("S2", "every wallet")) ? Math.max(0, 1 - clamp((t - SC[name][0]) / .4)) : 1;
+  document.getElementById("prog").style.width = (t / END * 100) + "%";
+  captions(t, d);
+}
+const CHAP = { S1: "01 · The problem", S2: "02 · Catena", S3: "03 · The live loop", S4: "04 · AI you can audit", S5: "05 · Hard rules", S6: "06 · For borrowers", S7: "07 · Plug in any pool", S8: "08 · Tested like an attacker", S9: "" };
+// ------------------------------------------------------------------ captions (karaoke, aligned to the voice)
+const PHR = [];
+(function buildCaptions() {
+  const toks = window.NARR.split(/\s+/).filter(Boolean);
+  // char-level alignment of the script to the spoken word stream
+  let stream = "", owner = []; TM.words.forEach((w, i) => { for (const ch of w.w) { stream += ch; owner.push(i); } });
+  let pos = 0; const tt = [];
+  for (const tok of toks) { const n = norm(tok); let at = stream.indexOf(n, pos); if (at < 0 || at - pos > 12) at = pos; tt.push({ tok, t: TM.words[owner[Math.min(at, owner.length - 1)]].t }); pos = at + n.length; }
+  let cur = [];
+  tt.forEach((x, i) => { cur.push(x); const brk = /[,.:?;]$/.test(x.tok) ? (cur.length >= 3 || /[.?:]$/.test(x.tok)) : cur.length >= 9; if (brk || i === tt.length - 1) { PHR.push(cur); cur = []; } });
+  // merge orphans
+  for (let i = PHR.length - 1; i > 0; i--) if (PHR[i].length <= 2 && PHR[i - 1].length <= 7) { PHR[i - 1] = PHR[i - 1].concat(PHR[i]); PHR.splice(i, 1); }
+})();
+function captions(t, d) {
+  const cap = document.getElementById("cap"); let k = -1;
+  for (let i = 0; i < PHR.length; i++) if (t >= PHR[i][0].t - .05) k = i;
+  if (k < 0 || t > TM.end + .6) { cap.innerHTML = ""; return; }
+  const ph = PHR[k];
+  const on = d > .5 ? "#fff" : "#0a0b0d", off = d > .5 ? "rgba(255,255,255,.38)" : "rgba(10,11,13,.32)";
+  cap.innerHTML = ph.map(x => `<span style="color:${t >= x.t ? on : off}">${x.tok}</span>`).join(" ");
+}
+</script>
+<script src="scenes.js"></script>
+<script>
+window.READY = (async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); seek(0); return { end: END, missing: MISSING }; })();
+</script>
+</body></html>

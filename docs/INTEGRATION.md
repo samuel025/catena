@@ -54,6 +54,13 @@ All of these are covered by `test/Registry.t.sol`, by the stateful invariants in
 leave mid-run, and installed credit across pools must stay within the tier limit), and by `script/mutation_check.sh`.
 
 ## Limits and roadmap
+- **Sybil resistance (planned).** Identity is per address today, so a defaulter can start over at the starter quota. Plan: a
+  `verified` flag in the passport, set by the Reactive contract from onchain proof-of-humanity attestation events (issued or
+  revoked), with the starter quota paid only to verified wallets; then key defaults to a unique-human identifier so a default
+  follows the person across wallets. Costs: extra event subscriptions on the reactive contract (watch the 900k gas cap and
+  the 12-pool limit); the attestation provider must exist on the chains in use (on testnets a mock registry with the same
+  interface would stand in); attestation scores raise the cost of an attack but do not make it impossible; linking wallets to
+  an identity has privacy and UX costs.
 - **Fixed shares.** Rebalancing between existing pools would need a coordinated update: propose a new allocation version,
   send it to every pool, activate it only after each pool confirms, and keep pools that miss it restricted until they
   sync. Pushing the tier instead of the quota would make each update one callback per pool rather than one per wallet.

@@ -1,3 +1,5 @@
+> Note: this is the script for a live, in-person recording. The published demo video is built from `video/film-v3/` (see README).
+
 # Demo video script (target 2:50, hard limit 3:00)
 
 Judges score Execution (on-chain reactive transactions and callbacks), Integration, Usefulness, Craft. This script

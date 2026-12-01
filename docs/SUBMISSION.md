@@ -13,8 +13,8 @@ Everything here is on test networks with test units.
 | CreditLinePool (independent pool on the integration kit, admitted after deployment) | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` | 20%, credit source |
 | CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` | |
 
-The deployment with two pools fixed at deployment is archived in `deployments.v7-before-registry.env`; the demo
-video was recorded on it.
+The deployment with two pools fixed at deployment is archived in `deployments.v7-before-registry.env`. The current demo video
+(`video/film-v3/`) is recorded on the current deployment.
 
 ## One full loop, origin event to callbacks
 
@@ -46,6 +46,19 @@ existing limit (4) one second later. The wallet's record did not change.
 | 3. Reactive transaction: current quota to the new pool only | Lasna | [0x7ffa673b1ab7b466df05c12b59790f78481496a9d085f18b0138758907e498aa](https://lasna.reactscan.net/tx/0x7ffa673b1ab7b466df05c12b59790f78481496a9d085f18b0138758907e498aa) |
 | 4. Callback: quota 4 set on CreditLinePool (+1 s) | Base Sepolia | [0x49d1531fb2e4018b3f9f01007ff23d003c2e8a4d7d207139de5ae137a5b63b5b](https://sepolia.basescan.org/tx/0x49d1531fb2e4018b3f9f01007ff23d003c2e8a4d7d207139de5ae137a5b63b5b) |
 
+## A fresh wallet, recorded live for the demo video
+
+Wallet `0xe079ee5B955Ba83D005A503D7c224C8bB0A8d780` (new, no history) borrowed 1 and repaid it on time on Base Sepolia, twice,
+while the dashboard was screen-recorded. Its limit on both chains went from the starter 1.6 to 8 (tier 1, score 557) and then
+to 20 (tier 2, score 600). The two scorings are listed on the dashboard under "Scorings on Lasna" for this address.
+
+| Step | Chain | Transaction |
+|---|---|---|
+| Borrow 1 (round 1) | Base Sepolia | [0xab59e9ebff040df25351176f06ab4310912e6ae03f5967c54749d61694afaec4](https://sepolia.basescan.org/tx/0xab59e9ebff040df25351176f06ab4310912e6ae03f5967c54749d61694afaec4) |
+| Repay on time (round 1) | Base Sepolia | [0xb31be9fce5d97c27bf55839936e52298e74096b5894e417526647773fb684810](https://sepolia.basescan.org/tx/0xb31be9fce5d97c27bf55839936e52298e74096b5894e417526647773fb684810) |
+| Borrow 1 (round 2) | Base Sepolia | [0x0ace56ee456e587c8705d1387f8fac391cc2b0d5bd96f59b91a45a0e388d38bd](https://sepolia.basescan.org/tx/0x0ace56ee456e587c8705d1387f8fac391cc2b0d5bd96f59b91a45a0e388d38bd) |
+| Repay on time (round 2) | Base Sepolia | [0x00f9522eeca8a701a3eb2ef6fab4c4fe72d4594bc48a39cceda148e746eabade](https://sepolia.basescan.org/tx/0x00f9522eeca8a701a3eb2ef6fab4c4fe72d4594bc48a39cceda148e746eabade) |
+
 ## What to look at
 - The model runs inside the reactive transaction: one MLP forward pass is about 37k gas, and the recorded repay with a
   tier change and two callbacks used 406k gas against a 900k cap. Each extra pool adds about 28k, so admission is capped at 12.
@@ -63,5 +76,6 @@ existing limit (4) one second later. The wallet's record did not change.
   between pools needs a coordinated, versioned update that is future work.
 - Contract source verification on Reactscan was attempted and is blocked (Sourcify cannot fetch solc 0.8.30, Reactscan
   has no verification API). `docs/REPRODUCING_DEPLOYMENTS.md` explains how to reproduce the build.
-- Addresses are the identity. A defaulter can open a new wallet, which starts with the small starter quota.
+- Addresses are the identity. A defaulter can open a new wallet, which starts with the small starter quota. Planned fix: gate
+  the starter quota on an onchain proof-of-humanity attestation read by the Reactive contract (README roadmap).
 - Parts of this project were written with an AI coding assistant; the README discloses this.

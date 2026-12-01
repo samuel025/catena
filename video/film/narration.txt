@@ -1,0 +1,26 @@
+[[S1]]
+Today, if you want to borrow a hundred dollars in DeFi, you lock up a hundred and fifty, whether you've repaid a hundred loans or none, because lenders simply can't see who pays back. And whatever history you do build is trapped on one chain, so the moment you move to another, you're a stranger again.
+
+[[S2]]
+This is Catena, a cross-chain credit layer built on Reactive Network. Every wallet gets one credit passport, built from loan events in every connected pool, on every chain, and an AI model running inside a Reactive contract turns that history into a borrowing limit, enforced everywhere.
+
+[[S3]]
+Here's a real repayment on Base Sepolia. The Reactive contract on Lasna picks up the event, updates the passport, runs the neural network right there on-chain, and fires callbacks to every pool, so the new limit lands on Base after one second, and on Unichain, a chain this wallet has never touched, after just two. No oracle, no keeper, and no bridge in between.
+
+[[S4]]
+The model is a small neural network: six inputs, eight hidden neurons, one score, computed in pure integer math for about thirty-seven thousand gas. It's bit-exact against its Python spec, and monotone by construction, so paying on time can never lower your score. And every tier change records which inputs helped and which held it back, so a score is explained, not just issued.
+
+[[S5]]
+But the model only proposes, and hard rules decide. A default drops unsecured credit to zero on every chain, cuts apply immediately, and raises climb one tier at a time. Speed matters, because the attack a shared credit record has to stop is default here, borrow there, and on Reactive, that window shrinks to about two seconds.
+
+[[S6]]
+For borrowers, credit becomes a dial instead of a switch. Your limit is the quota you've earned from history, plus half of any collateral you post, so a good record means less collateral. And the dashboard shows it all, live from the chains: your tier, your limit on each chain, and exactly what the model saw.
+
+[[S7]]
+And any lending pool can join a network that's already running. It inherits one contract, reports three events, and reads one limit. We proved it live: Credit Line Pool, written independently, joined after launch with a twenty percent share, and a wallet it had never seen received its existing limit one second after asking. Shares only ever come from a reserve, so total credit never exceeds the wallet's limit, however the network grows.
+
+[[S8]]
+And it's tested the way an attacker thinks: fifty-five tests, with stateful invariants throwing random borrows, defaults, pools joining and leaving, and late or duplicate callbacks at it, plus a mutation check that breaks twenty-four safety rules, and the tests catch every single one.
+
+[[S9]]
+This is Catena. One repayment record, credit on every chain. Open the live dashboard, connect a wallet, and watch your limit follow you across chains in seconds.

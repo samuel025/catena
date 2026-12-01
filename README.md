@@ -4,12 +4,12 @@
 
 ### Credit that follows a wallet across chains. Scored by an AI model inside a Reactive contract, enforced in every connected lending pool about two seconds later.
 
-**[Live demo](https://catena-reactive.vercel.app/)** · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
+**[Live demo](https://catena-reactive.vercel.app/)** · **[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw)** · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
 Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ![The Catena dashboard](docs/img/dashboard-hero.png)
 
-> **Judge it in 2 minutes** on the [live dashboard](https://catena-reactive.vercel.app/):
+> **Judge it in 2 minutes** on the [live dashboard](https://catena-reactive.vercel.app/) (or watch the [2:52 demo video](https://www.youtube.com/watch?v=w2GAdhFsLKw), recorded on this deployment):
 > 1. **Live proof:** a real repayment on Base, scored on Lasna, new limit on Unichain **2 s** later, replayed from the chains.
 > 2. **Connect a wallet** (Base Sepolia gas only): borrow 1, repay within 40 s, and watch your limit change on both chains.
 > 3. **Pools in the network:** a lending pool that joined *after* launch received an existing wallet's limit **1 s** after asking.
@@ -81,6 +81,7 @@ flowchart LR
 | One AI inference inside the reactive transaction | **about 37k gas** |
 | A repayment that changes the tier, with callbacks to two pools | **406k gas** (cap 900k; about 28k more per extra pool, so admission is capped at 12 pools) |
 | A pool admitted after deployment receives an existing wallet's limit | **1 s** after the wallet asks |
+| A fresh wallet, two on-time repayments, live | limit **1.6 → 8 → 20** on both chains (tier 0 → 1 → 2), recorded for the demo video |
 | Tests | **55**, including stateful invariants, **24 of 24** mutations caught, CI on every push |
 
 Every transaction of both sequences is listed in `docs/SUBMISSION.md`, and the dashboard replays them from the chains.
@@ -90,8 +91,9 @@ Beyond the 2-minute tour above, the [dashboard](https://catena-reactive.vercel.a
 limit per chain, the six inputs the model saw and every scoring on Lasna), default on your own loan to see the cut on both
 chains, and read the integration guide. It never holds a key: every action is signed in your wallet.
 
-A 2:14 demo video, assembled from a real run, is built with the scripts in `video/`. It was recorded on the previous
-deployment, before pools could join later; the flow it shows is unchanged.
+**[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw).** An animated walkthrough narrated end to end, with a real screen recording of this dashboard: a fresh
+wallet borrows and repays on time twice on Base Sepolia while its tier, score and limits update on both chains. It is built
+from the sources in `video/film-v3/` against the current deployment. (`video/` also holds the earlier cut.)
 
 ## How it works
 1. Registered pools emit `Borrowed`, `Repaid(late?)` and `Defaulted` (and `SyncRequested` when a borrower asks for their
@@ -206,11 +208,22 @@ resolution; mean 1.0 s to the same chain, 2.0 s to the other).
 | `script/` | deploy, add a pool, demos, security test, latency, full-loop trace, funds check, mutation check |
 | `web/` | the static dashboard (`vercel.json` serves it) |
 | `docs/` | submission notes, integration guide, demo script, reproducing the deployments (code hashes, constructor arguments) |
-| `video/` | builds the demo video from a real run |
+| `video/` | the demo film: `film-v3/` (current, with a live dashboard recording) and `film/` (earlier cut) |
+
+## Roadmap
+1. **Sybil resistance with an onchain proof-of-humanity attestation.** The Reactive contract subscribes to attestation
+   events (issued or revoked) on the chain that hosts them, and records a `verified` flag in the passport. Only verified
+   wallets get the starter quota, so a fresh wallet gets zero unsecured credit instead of a free restart. Keying the passport
+   to a unique-human identifier (for example a nullifier) with linked wallets would make a default follow the person across
+   wallets. It uses the same event-and-callback pattern as the rest of the system, with no new oracle; detail and trade-offs in
+   [docs/INTEGRATION.md](docs/INTEGRATION.md#roadmap).
+2. **Coordinated rebalancing of pool shares** and **cheaper fan-out** (raises sent only to the pools a wallet uses), which
+   lifts the 12-pool cap.
+3. **Graded trust for pools** instead of trusted or not, so admission can open up beyond a curated list.
 
 ## Limits
 Synthetic training data. Identity is per address, so a defaulter can open a new wallet (which starts at the starter
-quota). Collateral is accounting only. Source verification on Lasna is not done: Sourcify's compiler worker fails for
+quota); see the roadmap below for the planned fix. Collateral is accounting only. Source verification on Lasna is not done: Sourcify's compiler worker fails for
 solc 0.8.29 and 0.8.30, which the Omni library requires (`docs/REPRODUCING_DEPLOYMENTS.md`).
 
 Developed with AI assistance (Claude Code). MIT licensed.
