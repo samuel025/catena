@@ -28,7 +28,7 @@ All contracts are on testnets: **Reactive Lasna** (not Reactive mainnet), Base S
 ### One full loop, origin event to callbacks
 
 Wallet `0x8D3538E6eEc726391808BdADD03fb6a26730787E` borrowed 1 unit on Base Sepolia, then repaid it on time. It reached tier 1
-(total limit 20), and each pool received its 40% share: 8. Repayment on Base to new limit on Unichain: about 2 s (block timestamps).
+(total limit 20), and each pool received its 40% share: 8. Repayment on Base to new limit on Unichain: median 2 s (block timestamps, see the 30-round measurement below).
 
 | Step | Chain | Transaction |
 |---|---|---|
@@ -62,6 +62,10 @@ limit on both chains went from the starter 1.6 to 8 (tier 1, score 557) to 20 (t
 | Repay on time (round 1) | Base Sepolia | [0xb31be9fce5d97c27bf55839936e52298e74096b5894e417526647773fb684810](https://sepolia.basescan.org/tx/0xb31be9fce5d97c27bf55839936e52298e74096b5894e417526647773fb684810) |
 | Borrow 1 (round 2) | Base Sepolia | [0x0ace56ee456e587c8705d1387f8fac391cc2b0d5bd96f59b91a45a0e388d38bd](https://sepolia.basescan.org/tx/0x0ace56ee456e587c8705d1387f8fac391cc2b0d5bd96f59b91a45a0e388d38bd) |
 | Repay on time (round 2) | Base Sepolia | [0x00f9522eeca8a701a3eb2ef6fab4c4fe72d4594bc48a39cceda148e746eabade](https://sepolia.basescan.org/tx/0x00f9522eeca8a701a3eb2ef6fab4c4fe72d4594bc48a39cceda148e746eabade) |
+
+### Measured and verified
+- Latency: median 1 s to Base and 2 s to Unichain over 30 rounds, 30 of 30 arrived on both chains (block timestamps, 1 s resolution): https://github.com/samuel025/catena/blob/main/docs/LATENCY.md
+- Source check: all five deployed contracts verified byte for byte against source (immutables masked) via `script/verify_build.sh`: https://github.com/samuel025/catena/blob/main/docs/REPRODUCING_DEPLOYMENTS.md
 
 ### More
 - Full details, honest limits and the integration guide: https://github.com/samuel025/catena/blob/main/docs/SUBMISSION.md

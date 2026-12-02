@@ -24,7 +24,7 @@ A failed round would be listed as FAILED and counted here, never dropped; there 
 - One wallet, one network state, public RPCs, test networks, on one day. Other conditions can be slower. No claim is made beyond this run.
 - Each round also sleeps 6 s between the borrow and the repay so the two reactive events cannot be confused; that wait is not
   included in any interval.
-- Reproduce: `script/latency.sh 30 out.csv` (about 0.06 lREACT per round, because the borrow and the repay each trigger one reactive
+- Reproduce: `script/latency.sh 30 out.csv` (an estimate of about 0.06 lREACT per round, not a measured cost, because the borrow and the repay each trigger one reactive
   transaction).
 
 ## Raw rows (seconds)

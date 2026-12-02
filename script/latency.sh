@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Measures origin event -> reactive tx -> destination callbacks, from chain block timestamps (1 s resolution).
-# Usage: script/latency.sh [rounds] [csv_out]   Costs about 0.04 lREACT per round.
+# Usage: script/latency.sh [rounds] [csv_out]   Costs about 0.06 lREACT per round (estimate: the borrow and the repay each trigger one reactive transaction at about 0.03).
 # A round that fails (timeout, missing log) is recorded as FAILED and counted in the summary, never dropped.
 set -uo pipefail; cd "$(dirname "$0")/.."
 script/check_funds.sh --require >/dev/null || { script/check_funds.sh --require; exit 1; }

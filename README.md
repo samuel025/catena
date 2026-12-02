@@ -92,7 +92,7 @@ flowchart LR
 
 Every transaction of both sequences is listed in `docs/SUBMISSION.md`, and the dashboard replays them from the chains.
 
-**What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in a collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. The network over-lends 14.3% of the time against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
+**What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in a collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. This assumes the 100 is drawn across all connected pools combined, because the tier limit is split between pools by share (40 / 40 / 20), so no single pool lends the full amount. The network over-lends 14.3% of the time against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
 
 ## Try it
 Beyond the 2-minute tour above, the [dashboard](https://catena-reactive.vercel.app/) lets you look up any wallet (its tier,

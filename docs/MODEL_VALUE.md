@@ -9,7 +9,11 @@ Rule in the deployed pools: borrow limit = unsecured quota from history + half o
 `secured = collateral / 2`). Total unsecured limit per tier: 4 / 20 / 50 / 100 (`tierLimit` in `src/CatenaReactive.sol`),
 split across pools by share. To borrow 100, the collateral needed is `2 x (100 - tier limit)`, never below 0.
 
-| Tier | Unsecured limit | Collateral needed for 100 | Versus the collateral-only pool (200) |
+**Assumption: the 100 is drawn across all connected pools combined.** The tier limit is split between pools by share (40 / 40 / 20 on the
+current deployment), so one pool alone lends only its share (for example 40 of a tier 3 limit of 100). "0 collateral at tier 3" therefore
+means no collateral is needed to draw the full 100 spread over every pool, not from any single pool.
+
+| Tier | Unsecured limit (all pools combined) | Collateral needed for 100 (drawn across all pools) | Versus the collateral-only pool (200) |
 |---|---|---|---|
 | 0 Starter | 4 | 192 | 4% less |
 | 1 Building | 20 | 160 | 20% less |
