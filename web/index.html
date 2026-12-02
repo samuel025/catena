@@ -412,7 +412,7 @@ proxy.depositTo{value: gas}(pool);</code></pre>
 <script type="module">
   import { ethers } from "https://esm.sh/ethers@6.13.4";
   import { CONFIG } from "./config.js?v=4";
-  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=4";
+  import { makeReader, POOL_WRITE_ABI, TIER_THRESHOLDS, SCORE_MAX, tierFromScore, FEATURE_NAMES, FEATURE_SIGN, BASELINE, S } from "./catena.js?v=5";
   import { LOOP, JOIN } from "./loop.js?v=4";
 
   const reader = makeReader(ethers, CONFIG);
@@ -485,7 +485,8 @@ proxy.depositTo{value: gas}(pool);</code></pre>
   async function refresh() {
     if (busy || !current) return; busy = true;
     try {
-      const [w, hist] = await Promise.all([reader.readWallet(current), reader.recentScores(current)]);
+      const w = await reader.readWallet(current);
+      const hist = await reader.recentScores(current, w.version);
       const key = JSON.stringify([w, hist.map((h) => h.tx)]);
       if (key !== lastKey) { render(w, hist); lastKey = key; }
       $("status").innerHTML = `<span>Live from the chains. Last read ${new Date().toLocaleTimeString()}.</span><label class="toggle"><input type="checkbox" id="auto" ${auto ? "checked" : ""}> Refresh every 4 s</label>`;

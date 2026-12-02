@@ -108,9 +108,31 @@ export function makeReader(ethers, cfg) {
     };
   }
 
-  async function recentScores(addr, blocks = 3000) {
+  /** Latest scorings of `addr` (up to 6, newest first). `want` is the wallet's passport version, which equals the number of
+   *  Scored events it has, so the first call walks backwards in 10,000-block chunks (the public Lasna RPC caps eth_getLogs
+   *  near 20,000 blocks) until it has found that many, or hit MAX_BACK. Later calls only read blocks added since. */
+  const scoreCache = new Map(); // addr -> { logs, scannedTo }
+  const CHUNK = 10000, MAX_BACK = 800000, PARALLEL = 6;
+  async function recentScores(addr, want = Infinity) {
     const head = await lasna.getBlockNumber();
-    const logs = await reactive.queryFilter(reactive.filters.Scored(addr), Math.max(0, head - blocks), head);
+    const f = reactive.filters.Scored(addr);
+    let c = scoreCache.get(addr);
+    if (!c) {
+      c = { logs: [], scannedTo: head };
+      const floor = Math.max(0, head - MAX_BACK);
+      let to = head;
+      while (to >= floor && c.logs.length < want) {
+        const ranges = [];
+        for (let i = 0; i < PARALLEL && to >= floor; i++, to -= CHUNK) ranges.push([Math.max(floor, to - CHUNK + 1), to]);
+        const parts = await Promise.all(ranges.map(([a, b]) => reactive.queryFilter(f, a, b)));
+        for (const p of parts) c.logs = p.concat(c.logs); // parts run newest to oldest, so older ones go in front
+      }
+      scoreCache.set(addr, c);
+    } else if (head > c.scannedTo) {
+      for (let a = c.scannedTo + 1; a <= head; a += CHUNK) c.logs = c.logs.concat(await reactive.queryFilter(f, a, Math.min(head, a + CHUNK - 1)));
+      c.scannedTo = head;
+    }
+    const logs = c.logs;
     return logs.slice(-6).reverse().map((l) => ({ score: Number(l.args.score), tier: Number(l.args.tier), version: Number(l.args.version), tx: l.transactionHash, block: l.blockNumber }));
   }
   async function heads() {
