@@ -34,7 +34,7 @@ shows a live run, three wallet stories, the safety test, and the honest numbers.
 | 1:32 to 1:55 | Defaulter wallet page, then `markDefault`. | "A default is a hard rule outside the model. The pool that saw it blocks all borrowing at once while the defaulted loan is owed, the other chain follows when the callback lands, one to three seconds. The recorded reason says default, not a model guess." | Safety rules, honest cross-chain window |
 | 1:55 to 2:18 | Terminal: `ACTOR_KEY=<second prepared wallet> script/security_test.sh` | "Two chains cannot enforce one shared limit through async callbacks. Fixed per-chain quotas bound the worst case. We draw the full quota on both chains at once and total exposure equals the total limit." | Double-draw handled and tested |
 | 2:18 to 2:40 | README "Measured" and `model/evaluation.md` | "react() costs about 190k gas of a 900k cap, one forward pass about 37k. Python and Solidity match bit for bit across 842 events. Honest result: the network scores 66.7 percent tier accuracy against 65.9 for a plain fitted formula, and a simple scorecard approves fewer risky borrowers. The data is synthetic, so we claim a working on-chain model, not an accuracy win." | Craft, honesty, gas, parity |
-| 2:40 to 2:50 | Repo link and `docs/SUBMISSION.md` | "Open source. All addresses and the full-loop transaction hashes are in the submission." | Submission items |
+| 2:40 to 2:50 | Repo link and README | "Open source. All addresses and the full-loop transaction hashes are in the repo." | Submission items |
 
 Target 2:50, hard limit 3:00. If you run long, cut the hybrid scene to its two key lines or shorten the Measured scene.
 

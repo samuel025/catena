@@ -1,4 +1,4 @@
-// Recorded sequences on the current deployment (docs/SUBMISSION.md). Public transaction hashes only: the page reads each
+// Recorded sequences on the current deployment (see the README). Public transaction hashes only: the page reads each
 // transaction and its block time from the chains, so nothing here is a measured number.
 export const LOOP = {
   wallet: "0x8D3538E6eEc726391808BdADD03fb6a26730787E",

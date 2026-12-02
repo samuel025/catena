@@ -90,7 +90,7 @@ flowchart LR
 | A fresh wallet, two on-time repayments, live | limit **1.6 → 8 → 20** on both chains (tier 0 → 1 → 2), recorded for the demo video |
 | Tests | **55**, including stateful invariants, **24 of 24** mutations caught, CI on every push |
 
-Every transaction of both sequences is listed in `docs/SUBMISSION.md`, and the dashboard replays them from the chains.
+The dashboard replays both recorded sequences from the chains (transaction hashes in `web/loop.js`).
 
 **What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in a collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. This assumes the 100 is drawn across all connected pools combined, because the tier limit is split between pools by share (40 / 40 / 20), so no single pool lends the full amount. The network over-lends 14.3% of the time against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
 
@@ -142,7 +142,7 @@ within seconds (its starter limit is its share of the tier-0 limit). Borrowers t
 
 **Live example.** `CreditLinePool` (`src/examples/`), written independently of `CatenaPool` (no collateral, one draw repaid
 in full, lender-only defaults), joined the running deployment with 20% of the limit. A wallet it had never seen asked for a
-sync and received its share (4) one second later. Every transaction is in `docs/SUBMISSION.md`.
+sync and received its share (4) one second later. The dashboard replays the run from the chains.
 
 **Why it stays safe as pools join**
 | Rule | Why |
