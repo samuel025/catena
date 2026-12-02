@@ -83,7 +83,7 @@ flowchart LR
 ## Proof, not promises
 | | Measured on testnet |
 |---|---|
-| Repayment on Base to new limit on Unichain | **about 2 s** (1 to 3 s over 4 rounds, block timestamps) |
+| Repayment on Base to new limit on Unichain | **median 2 s, worst 3 s over 30 rounds, 30 of 30 arrived on both chains** (to Base: median 1 s, worst 2 s). Block timestamps, 1 s resolution; raw rows in [docs/LATENCY.md](docs/LATENCY.md) |
 | One AI inference inside the reactive transaction | **about 37k gas** |
 | A repayment that changes the tier, with callbacks to two pools | **406k gas** (cap 900k; about 28k more per extra pool, so admission is capped at 12 pools) |
 | A pool admitted after deployment receives an existing wallet's limit | **1 s** after the wallet asks |
@@ -238,7 +238,8 @@ unsecured credit. A trusted pool can flag any wallet, which is why pool admissio
 graded pool trust are on the roadmap.
 
 Synthetic training data. Identity is per address, so a defaulter can open a new wallet (which starts at the starter
-quota); see the roadmap below for the planned fix. Collateral is accounting only. Source verification on Lasna is not done: Sourcify's compiler worker fails for
-solc 0.8.29 and 0.8.30, which the Omni library requires (`docs/REPRODUCING_DEPLOYMENTS.md`).
+quota); see the roadmap below for the planned fix. Collateral is accounting only. No block-explorer verification: Sourcify's compiler worker fails for
+solc 0.8.29 and 0.8.30, which the Omni library requires. Instead `script/verify_build.sh` rebuilds from source and compares all five
+deployed contracts byte for byte (immutables masked), and all five match (`docs/REPRODUCING_DEPLOYMENTS.md`).
 
 Developed with AI assistance (Claude Code). MIT licensed.

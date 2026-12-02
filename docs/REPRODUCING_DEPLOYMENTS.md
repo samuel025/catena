@@ -34,13 +34,23 @@ then later `addPool(84532, <CreditLinePool>, 2000, true)`. Each `addPool` sends 
 The current addresses are in `deployments.env`, and the values can be read back from each contract (`raisePeriod()`,
 `LOAN_PERIOD()`, `GRACE()`, `collateralOnly()`, `_SERVICE_PROVIDER()`, `_CALLBACK_SENDER()`).
 
+## Verify the deployed code yourself (one command)
+```
+script/verify_build.sh
+```
+It rebuilds with the recorded settings (`foundry.toml`: solc 0.8.30, cancun, optimizer 200 runs), reads the runtime code of all five
+deployed contracts from public RPCs (no key needed), masks the immutable slots on both sides, and compares every other byte,
+including the compiler's metadata hash, which commits to the source and settings. Result on the current deployment: all five match
+(the reactive contract has 12 immutable slots, each `CatenaPool` 14, `CreditLinePool` 12; the three `CatenaPool` instances share one
+masked hash). This is source verification without a block-explorer service: you do not have to trust us, only your own build.
+
 ## Runtime code hashes
 ```
 cast codehash <address> --rpc-url <rpc>
 ```
-Current values are listed in the README. The reactive contract's hash is stable across deployments because it has no immutables
-that differ. Each pool's runtime code embeds immutables (`_SERVICE_PROVIDER`, `_CALLBACK_SENDER`, `LOAN_PERIOD`, `GRACE`,
-`collateralOnly`), so two pools built from the same source have different hashes. To compare with a local build:
+Current values are listed in the README. Every contract's runtime code embeds immutables, so a raw hash differs from a local
+build until those slots are masked (the script above does that). For the pools they include (`_SERVICE_PROVIDER`, `_CALLBACK_SENDER`, `LOAN_PERIOD`, `GRACE`,
+`collateralOnly`, so two pools built from the same source have different hashes. To compare by hand:
 
 1. `forge build` and take `deployedBytecode.object` from `out/CatenaPool.sol/CatenaPool.json`.
 2. Take the `immutableReferences` from the same artifact, which list the byte offsets of every immutable.

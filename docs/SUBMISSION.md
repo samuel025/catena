@@ -62,8 +62,8 @@ to 20 (tier 2, score 600). The two scorings are listed on the dashboard under "S
 ## What to look at
 - The model runs inside the reactive transaction: one MLP forward pass is about 37k gas, and the recorded repay with a
   tier change and two callbacks used 406k gas against a 900k cap. Each extra pool adds about 28k, so admission is capped at 12.
-- Latency from the Base repay to the quota update: same chain 0 to 2 s, Base to Unichain 1 to 3 s (block timestamps,
-  1 s resolution).
+- Latency from the Base repay to the quota update, 30 rounds (30 of 30 arrived on both chains): same chain median 1 s, worst 2 s;
+  Base to Unichain median 2 s, worst 3 s (block timestamps, 1 s resolution; raw rows in `docs/LATENCY.md`).
 - `docs/INTEGRATION.md`: how a lending pool joins, and the safety rules the kit and the registry enforce.
 
 ## Honest limits
@@ -77,8 +77,9 @@ to 20 (tier 2, score 600). The two scorings are listed on the dashboard under "S
   once; the others keep their old quota until the callback lands.
 - Admission is curated by the owner, because pool events are trusted input. Shares are fixed once given, so rebalancing
   between pools needs a coordinated, versioned update that is future work.
-- Contract source verification on Reactscan was attempted and is blocked (Sourcify cannot fetch solc 0.8.30, Reactscan
-  has no verification API). `docs/REPRODUCING_DEPLOYMENTS.md` explains how to reproduce the build.
+- Explorer source verification was attempted and is blocked (Sourcify cannot fetch solc 0.8.30, Reactscan has no verification
+  API). Instead, `script/verify_build.sh` rebuilds from source and compares all five deployed contracts byte for byte with immutables
+  masked; all five match (`docs/REPRODUCING_DEPLOYMENTS.md`).
 - Addresses are the identity. A defaulter can open a new wallet, which starts with the small starter quota. Planned fix: gate
   the starter quota on an onchain proof-of-humanity attestation read by the Reactive contract (README roadmap).
 - Parts of this project were written with an AI coding assistant; the README discloses this.

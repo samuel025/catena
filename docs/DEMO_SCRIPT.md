@@ -39,7 +39,7 @@ shows a live run, three wallet stories, the safety test, and the honest numbers.
 Target 2:50, hard limit 3:00. If you run long, cut the hybrid scene to its two key lines or shorten the Measured scene.
 
 ## Do not claim
-- "Sub-second": the measured loop is about 1 to 3 seconds (see README), with 1 s timestamp resolution.
+- "Sub-second": the measured loop is a median of 2 seconds and at most 3 over 30 rounds (see docs/LATENCY.md), with 1 s timestamp resolution.
 - That the AI beats a plain formula by a lot, or predicts real defaults. The data is synthetic.
 - That identity is solved. It is address-based; a defaulter can start a new wallet at tier 0.
 
