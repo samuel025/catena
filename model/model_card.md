@@ -44,5 +44,6 @@ Over-lending = predicted tier above the true tier. Severe = two or more tiers ab
 
 ## Limits
 Synthetic data; thresholds are illustrative; address-based identity means a defaulter can start a new wallet at tier 0.
-If the plain formula matches or beats the MLP in the table above, that is a real finding: the network is here because
-the track asks for an on-chain model, and the formula is the honest comparison.
+The fitted linear formula is the honest comparison, and the table shows the network does not beat it by much. The point of the
+network is not accuracy over a linear formula. It is deterministic, auditable, monotone inference that runs inside the reactive
+transaction, with a recorded reason for every tier change, so no off-chain scorer has to be trusted.

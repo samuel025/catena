@@ -20,5 +20,5 @@ jobs:
         run: forge build --sizes
       - name: Test (unit, parity, fuzz, invariants)
         run: forge test -vv
-      - name: Mutation check (the tests must catch nine broken safety rules)
+      - name: Mutation check (the tests must catch all 24 broken safety rules)
         run: script/mutation_check.sh
