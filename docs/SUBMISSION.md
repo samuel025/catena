@@ -13,7 +13,7 @@ Everything here is on test networks with test units.
 | CreditLinePool (independent pool on the integration kit, admitted after deployment) | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` | 20%, credit source |
 | CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` | |
 
-The deployment with two pools fixed at deployment is archived in `deployments.v7-before-registry.env`. The current demo video
+The deployment with two pools fixed at deployment is archived in `archive/deployments.v7-before-registry.env`. The current demo video
 (`video/film-v3/`) is recorded on the current deployment.
 
 ## One full loop, origin event to callbacks
@@ -67,6 +67,9 @@ to 20 (tier 2, score 600). The two scorings are listed on the dashboard under "S
 - `docs/INTEGRATION.md`: how a lending pool joins, and the safety rules the kit and the registry enforce.
 
 ## Honest limits
+- A default is permanent in the current build: `defaulted` is never cleared, so a defaulter who later repays stays at tier 0 for
+  unsecured credit. A trusted pool can flag any wallet, which is why admission is curated. Roadmap: owner-gated rehabilitation
+  (for example after N on-time repayments on a clean wallet) and graded pool trust.
 - Training data is synthetic. On it the MLP scores 66.7% tier accuracy against 65.9% for a fitted linear formula; a
   transparent scorecard approves fewer risky borrowers (see `model/evaluation.md`). We claim a working, monotone on-chain
   model, not a large accuracy win.

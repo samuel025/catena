@@ -66,6 +66,7 @@ leave mid-run, and installed credit across pools must stay within the tier limit
   sync. Pushing the tier instead of the quota would make each update one callback per pool rather than one per wallet.
 - **Cost per pool.** Every scoring sends a callback to every active pool, which is why admission is capped at 12. Sending
   raises only to pools a wallet uses, and cuts to all, would lift that cap.
+- **Rehabilitation.** A default is permanent today (`defaulted` is never cleared). A future owner-gated path could clear it after N on-time repayments on a clean wallet.
 - **Trust levels.** Today a source is trusted or not. Per-source limits or independent verification of reported
   repayments would let the registry open up beyond curated admission.
 - **Event spam.** Any pool event costs the reactive contract gas. Borrow and repay spam from many fresh wallets is bounded

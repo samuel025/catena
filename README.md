@@ -4,10 +4,16 @@
 
 ### Credit that follows a wallet across chains. Scored by an AI model inside a Reactive contract, enforced in every connected lending pool about two seconds later.
 
+- **What it is for:** credit for borrowers across lending pools, so a repayment record earns less collateral everywhere. It is not a risk guard that freezes a vault.
+- **Why a network inside `react()`:** no signer, no server, no off-chain scorer to trust. The inference is replayable and monotone, and every tier change records why.
+- **How it differs from "small network pauses a vault" entries:** stateful per-wallet history across chains and many pools, an open plug-in kit for lending pools, and explainable tier changes.
+
 **[Live demo](https://catena-reactive.vercel.app/)** · **[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw)** · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
 Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ![The Catena dashboard](docs/img/dashboard-hero.png)
+
+**For judges:** a one-page evidence map is in [docs/JUDGE_SHEET.md](docs/JUDGE_SHEET.md).
 
 > **Judge it in 2 minutes** on the [live dashboard](https://catena-reactive.vercel.app/) (or watch the [2:52 demo video](https://www.youtube.com/watch?v=w2GAdhFsLKw), recorded on this deployment):
 > 1. **Live proof:** a real repayment on Base, scored on Lasna, new limit on Unichain **2 s** later, replayed from the chains.
@@ -85,6 +91,8 @@ flowchart LR
 | Tests | **55**, including stateful invariants, **24 of 24** mutations caught, CI on every push |
 
 Every transaction of both sequences is listed in `docs/SUBMISSION.md`, and the dashboard replays them from the chains.
+
+**What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in a collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. The network over-lends 14.3% of the time against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
 
 ## Try it
 Beyond the 2-minute tour above, the [dashboard](https://catena-reactive.vercel.app/) lets you look up any wallet (its tier,
@@ -165,10 +173,11 @@ Tests: `test/` (unit, registry, Python-vs-Solidity parity over 842-event histori
 invariants in `Invariant.t.sol`); mutation check: `script/mutation_check.sh`.
 
 ## The AI model, honestly
-Trained on synthetic data, the network is about as accurate as a fitted linear formula (66.7% against 65.9% tier accuracy).
-We do not claim it is smarter. The point is **deterministic, auditable inference inside a reactive contract**: reproducible
-training and quantization, bit-exact against its Python spec, and monotone by construction, so an on-time repayment can never
-lower a score. Harder evaluations (`model/evaluation2.md` to `evaluation7.md`) show where it fails, such as borrowers who are
+Trained on synthetic data, the network is about as accurate as a fitted linear formula (66.7% against 65.9% tier accuracy),
+and we do not claim it is smarter. The point of the network is not accuracy over a linear formula. It is **deterministic,
+auditable, monotone inference that runs inside the reactive transaction**, with a recorded reason for every tier change, so no
+off-chain scorer has to be trusted. It is reproducible (training and quantization), bit-exact against its Python spec, and
+monotone by construction, so an on-time repayment can never lower a score. Harder evaluations (`model/evaluation2.md` to `evaluation7.md`) show where it fails, such as borrowers who are
 about to deteriorate, which is why the hard rules sit outside the model. An eight-input candidate does better in simulation
 but is not deployed. Details in `model/model_card.md`.
 
@@ -196,7 +205,7 @@ receiving events, so run `script/check_funds.sh` first. Dashboard locally: `cd w
 | CreditLinePool, 20%, joined after deployment | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` |
 | CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` |
 
-Earlier deployments are archived in `deployments.v*.env`. Latency method: `script/latency.sh` (block timestamps, 1 s
+Earlier deployments are archived in `archive/deployments.v*.env`. Latency method: `script/latency.sh` (block timestamps, 1 s
 resolution; mean 1.0 s to the same chain, 2.0 s to the other).
 
 ## Repository
@@ -220,8 +229,14 @@ resolution; mean 1.0 s to the same chain, 2.0 s to the other).
 2. **Coordinated rebalancing of pool shares** and **cheaper fan-out** (raises sent only to the pools a wallet uses), which
    lifts the 12-pool cap.
 3. **Graded trust for pools** instead of trusted or not, so admission can open up beyond a curated list.
+4. **Owner-gated rehabilitation** of a default (for example after N on-time repayments on a clean wallet), so a default is
+   permanent only until the owner and the record say otherwise.
 
 ## Limits
+A default is permanent in this build: `defaulted` is never cleared, so a defaulter who later repays stays at tier 0 for
+unsecured credit. A trusted pool can flag any wallet, which is why pool admission is curated. Owner-gated rehabilitation and
+graded pool trust are on the roadmap.
+
 Synthetic training data. Identity is per address, so a defaulter can open a new wallet (which starts at the starter
 quota); see the roadmap below for the planned fix. Collateral is accounting only. Source verification on Lasna is not done: Sourcify's compiler worker fails for
 solc 0.8.29 and 0.8.30, which the Omni library requires (`docs/REPRODUCING_DEPLOYMENTS.md`).

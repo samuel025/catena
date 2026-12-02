@@ -63,5 +63,5 @@ that differ. Each pool's runtime code embeds immutables (`_SERVICE_PROVIDER`, `_
 
 The pools differ by hash because immutables (proxy address, reactive sender, timers) are embedded in the
 runtime code, so a local build matches only after masking them. This is evidence for a reviewer, not verification. The
-earlier deployments are archived in `deployments.v*.env` (v7: fixed two-pool `setPools`; v8: starter quota passed by the
+earlier deployments are archived in `archive/deployments.v*.env` (v7: fixed two-pool `setPools`; v8: starter quota passed by the
 operator; v9: configuration callbacks requested with 100k gas, which Lasna does not relay).
