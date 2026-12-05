@@ -233,8 +233,8 @@ resolution (median 1 s to the same chain, 2 s to the other; [docs/LATENCY.md](do
 Who would use this first? A **pilot with 2 to 3 curated lending pools**, **capped unsecured limits**, and **collateral reduction rather than
 unsecured loans**: borrowers still post collateral, and a good cross-chain record lowers how much. The worst case on a default is then
 bounded by collateral plus a small capped unsecured part, and each pool chooses its own cap because the kit leaves lending terms to the
-pool. The deployed tier limits (4 / 20 / 50 / 100) are testnet values; [docs/economics.md](docs/economics.md) shows why a pilot must size
-them differently and which levers need no contract change. The one-page plan, metrics and what must happen before real funds (audit,
+pool. The deployed tier limits (4 / 20 / 50 / 100) are demo values; [docs/economics.md](docs/economics.md) gives the sizing rule a pilot would use,
+and the levers that need no contract change. The one-page plan, metrics and what must happen before real funds (audit,
 real-data model, redeploy with pilot parameters) is in [docs/pilot.md](docs/pilot.md).
 
 ## Roadmap
@@ -258,7 +258,7 @@ Known gaps, and what keeps each one bounded today. "Bounded" is not "solved": th
 | A default is permanent (`defaulted` is never cleared) | It errs toward less credit, never more; collateral is untouched | Owner-gated rehabilitation (roadmap) |
 | A trusted pool can flag any wallet | Admission is owner-curated; a pool can be demoted or removed (removal pauses it); a flag removes only the unsecured part | Graded pool trust (roadmap) |
 | Identity is per address, so a defaulter can start a new wallet | A fresh wallet gets only the small starter quota (tier 0, shared across pools by Catena so no pool adds a full starter limit); raises climb one tier per raise period | Parallel wallets are not stopped; Sybil resistance (roadmap) |
-| Unsecured limits (20 / 50 / 100) are testnet values; bust-out is profitable when cycles are free | A wallet's loss is capped by its limit; a pilot pool can cap draws itself and charge per cycle | Re-sized limits need a redeploy ([economics.md](docs/economics.md)) |
+| Unsecured limits (20 / 50 / 100) are demo values sized for a testnet, not for lending real funds | A wallet's exposure is capped by its limit; a pilot pool can cap draws itself and charge per borrow-and-repay cycle | Pilot-sized limits need a redeploy; the sizing rule is in [economics.md](docs/economics.md) |
 | The model is no more accurate than a fitted linear formula, on synthetic data | Hard rules sit outside the model: a default is zero, cuts are immediate, raises are rate-limited; inference is monotone | Re-fit on real data before real funds |
 | A default reaches the other chains in about 1 to 3 s | The pool that sees it blocks at once; others are bounded by their old quota | No faster path on current infrastructure |
 | Every scoring calls back every pool, and a pool can run out of callback funds | At most 12 pools (406k gas for two pools against a 900k cap, about 28k per extra pool); an unfunded pool keeps its old limit and `requestSync` repairs it | Cheaper fan-out (roadmap) |
