@@ -237,17 +237,49 @@ resolution (median 1 s to the same chain, 2 s to the other; [docs/LATENCY.md](do
 | `video/` | the demo film: `film-v3/` (current, with a live dashboard recording) and `film/` (earlier cut) |
 
 ## Roadmap
-1. **Sybil resistance with an onchain proof-of-humanity attestation.** The Reactive contract subscribes to attestation
-   events (issued or revoked) on the chain that hosts them, and records a `verified` flag in the passport. Only verified
-   wallets get the starter quota, so a fresh wallet gets zero unsecured credit instead of a free restart. Keying the passport
-   to a unique-human identifier (for example a nullifier) with linked wallets would make a default follow the person across
-   wallets. It uses the same event-and-callback pattern as the rest of the system, with no new oracle; detail and trade-offs in
-   [docs/INTEGRATION.md](docs/INTEGRATION.md#roadmap).
-2. **Coordinated rebalancing of pool shares** and **cheaper fan-out** (raises sent only to the pools a wallet uses), which
-   lifts the 12-pool cap.
-3. **Graded trust for pools** instead of trusted or not, so admission can open up beyond a curated list.
-4. **Owner-gated rehabilitation** of a default (for example after N on-time repayments on a clean wallet), so a default is
-   permanent only until the owner and the record say otherwise.
+Everything here is planned. None of it is implemented in the deployed build, and the contract items need a redeploy.
+
+**Prove the scoring has value**
+- **Real loan histories instead of synthetic data**, from a pilot partner's pools first. Public lending data is a poorer fit than it looks: protocols such as
+  Aave and Compound record liquidations but have no due dates, so there is no "on-time repayment" to learn from, and the inputs would have to be redefined.
+- **Backtest the whole policy**, not just the model: run historical wallets through the tier and limit rules and report default rates and losses per tier,
+  because a lender asks for loss rates, not accuracy.
+- **Compare against simple baselines on real data** (the synthetic comparison is in the [model card](model/model_card.md)). If a rules-based score matches the
+  network, keep the simpler one; auditability is the point.
+
+**Fix the trust and abuse model** (contract work)
+- **Sybil resistance with an onchain proof-of-humanity attestation.** The Reactive contract subscribes to attestation
+  events (issued or revoked) on the chain that hosts them, and records a `verified` flag in the passport. Only verified
+  wallets get the starter quota, so a fresh wallet gets zero unsecured credit instead of a free restart. Keying the passport
+  to a unique-human identifier (for example a nullifier) with linked wallets would make a default follow the person across
+  wallets. It uses the same event-and-callback pattern as the rest of the system, with no new oracle; detail and trade-offs in
+  [docs/INTEGRATION.md](docs/INTEGRATION.md#roadmap). Wallet-age, activity requirements and small stake deposits are alternatives that trade privacy
+  against safety differently; the choice should be deliberate.
+- **Owner-gated rehabilitation** of a default (for example after N on-time repayments on a clean wallet, on a stricter ramp), so a default is
+  permanent only until the owner and the record say otherwise.
+- **Graded trust for pools** instead of trusted or not, weighted by track record and stake, with disputes and appeals, so one bad pool cannot
+  blacklist wallets freely and admission can open up beyond a curated list.
+- **Limits sized by the break-even rule** in [docs/economics.md](docs/economics.md): the unsecured limit below what a borrower loses by defaulting.
+
+**Make it adoptable**
+- **Shadow mode:** pools read Catena's suggested limits and log them without enforcing, the safest way to earn trust before a pool lends against them.
+- **Lower integration cost:** drop-in modules or adapters for common pool designs and a testing sandbox, on top of the existing
+  [`CatenaCredit`](docs/INTEGRATION.md) kit.
+- **One real pilot** as described in [docs/pilot.md](docs/pilot.md): 2 to 3 pools, small caps, reduced collateral rather than unsecured loans, results published.
+- **Economics settled:** who pays for callbacks, who earns fees (pools, borrowers or a protocol fee), and how an unfunded pool fails safely (today it keeps its
+  old limit and `requestSync` repairs it).
+
+**Production readiness**
+- **Independent audit, then Reactive mainnet**, with real collateral custody, withdrawal and liquidation replacing the accounting-only demo pool.
+- **Scaling beyond 12 pools** with coordinated rebalancing of pool shares and cheaper fan-out (raises sent only to the pools a wallet uses).
+- **Privacy and compliance:** wallet-level scoring may attract regulatory attention in some places, so scoring would be opt-in, with explainable score breakdowns
+  (the dashboard already shows the reason for each tier change).
+- Explorer verification is covered today by `script/verify_build.sh`.
+
+**Features users would notice**
+- A borrower view that also says what to do to improve a tier (the passport, tier and reasons are already on the dashboard).
+- Portable proofs, so lending front ends and other apps can use a score.
+- Alerts when a limit changes.
 
 ## Limits
 Known gaps, and what keeps each one bounded today. "Bounded" is not "solved": the third column says what is still open.
