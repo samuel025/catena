@@ -2,14 +2,14 @@
 
 [![tests](https://github.com/samuel025/catena/actions/workflows/test.yml/badge.svg)](https://github.com/samuel025/catena/actions/workflows/test.yml)
 
+**[Live demo](https://catena-reactive.vercel.app/)** · **[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw)** · [Judge sheet](docs/JUDGE_SHEET.md) · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
+Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
+
 ### Credit that follows a wallet across chains. Scored by an AI model inside a Reactive contract, enforced in every connected lending pool about two seconds later.
 
 - **What it is for:** credit for borrowers across lending pools, so a repayment record earns less collateral everywhere. It is not a risk guard that freezes a vault.
 - **Why a network inside `react()`:** no signer, no server, no off-chain scorer to trust. The inference is replayable and monotone, and every tier change records why.
 - **How it differs from "small network pauses a vault" entries:** stateful per-wallet history across chains and many pools, an open plug-in kit for lending pools, and explainable tier changes.
-
-**[Live demo](https://catena-reactive.vercel.app/)** · **[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw)** · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
-Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ![The Catena dashboard](docs/img/dashboard-hero.png)
 
@@ -93,6 +93,16 @@ flowchart LR
 The dashboard replays both recorded sequences from the chains (transaction hashes in `web/loop.js`).
 
 **What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in a collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. This assumes the 100 is drawn across all connected pools combined, because the tier limit is split between pools by share (40 / 40 / 20), so no single pool lends the full amount. The network over-lends 14.3% of the time against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
+
+**Same wallet, with and without Catena** (read from the chains on 2026-12-05; Unichain Sepolia, no collateral posted, so the whole limit is the unsecured part):
+
+| Wallet (same history on both pools) | Borrow limit in the Catena pool | Borrow limit in the collateral-only pool | Collateral needed to borrow the Catena limit in the collateral-only pool |
+|---|---|---|---|
+| `0x8D35…787E` (tier 1, one on-time repayment) | **8** | 0 | 16 |
+| `0xe079…d780` (tier 2, two on-time repayments) | **20** | 0 | 40 |
+
+Collateral-only pool: borrow limit = half of posted collateral, so borrowing 8 needs 16 posted. Catena pool: borrow limit = unsecured quota + half of posted collateral
+(`src/CatenaPool.sol`). Both pools are in [Deployed](#deployed-testnets-raise-period-15-s-loan-40-s-grace-15-s).
 
 ## Try it
 Beyond the 2-minute tour above, the [dashboard](https://catena-reactive.vercel.app/) lets you look up any wallet (its tier,
@@ -205,8 +215,8 @@ receiving events, so run `script/check_funds.sh` first. Dashboard locally: `cd w
 | CreditLinePool, 20%, joined after deployment | Base Sepolia | `0x32c6bdf196CA4c3FAa944b26dD7ffA26aD9F5462` |
 | CatenaPool, collateral-only ("before" case, not registered) | Unichain Sepolia | `0xB7D8F263e2976B0B8e3d557d9067883E6fDad2A1` |
 
-Earlier deployments are archived in `archive/deployments.v*.env`. Latency method: `script/latency.sh` (block timestamps, 1 s
-resolution; mean 1.0 s to the same chain, 2.0 s to the other).
+Earlier deployments are archived in `archive/deployments.v*.env`. Latency: `script/latency.sh`, 30 rounds, block timestamps at 1 s
+resolution (median 1 s to the same chain, 2 s to the other; [docs/LATENCY.md](docs/LATENCY.md)).
 
 ## Repository
 | Path | What |
@@ -216,8 +226,16 @@ resolution; mean 1.0 s to the same chain, 2.0 s to the other).
 | `test/` | unit, parity, fuzz, funding and invariant tests |
 | `script/` | deploy, add a pool, demos, security test, latency, full-loop trace, funds check, mutation check |
 | `web/` | the static dashboard (`vercel.json` serves it) |
-| `docs/` | submission notes, integration guide, demo script, reproducing the deployments (code hashes, constructor arguments) |
+| `docs/` | integration guide, judge sheet, limit sizing (`economics.md`), pilot proposal (`pilot.md`), latency, model value, demo script, reproducing the deployments |
 | `video/` | the demo film: `film-v3/` (current, with a live dashboard recording) and `film/` (earlier cut) |
+
+## Realistic first deployment
+Who would use this first? A **pilot with 2 to 3 curated lending pools**, **capped unsecured limits**, and **collateral reduction rather than
+unsecured loans**: borrowers still post collateral, and a good cross-chain record lowers how much. The worst case on a default is then
+bounded by collateral plus a small capped unsecured part, and each pool chooses its own cap because the kit leaves lending terms to the
+pool. The deployed tier limits (4 / 20 / 50 / 100) are testnet values; [docs/economics.md](docs/economics.md) shows why a pilot must size
+them differently and which levers need no contract change. The one-page plan, metrics and what must happen before real funds (audit,
+real-data model, redeploy with pilot parameters) is in [docs/pilot.md](docs/pilot.md).
 
 ## Roadmap
 1. **Sybil resistance with an onchain proof-of-humanity attestation.** The Reactive contract subscribes to attestation
@@ -233,7 +251,20 @@ resolution; mean 1.0 s to the same chain, 2.0 s to the other).
    permanent only until the owner and the record say otherwise.
 
 ## Limits
-A default is permanent in this build: `defaulted` is never cleared, so a defaulter who later repays stays at tier 0 for
+Known gaps, and what keeps each one bounded today. "Bounded" is not "solved": the third column says what is still open.
+
+| Limit | What bounds it today | Still open |
+|---|---|---|
+| A default is permanent (`defaulted` is never cleared) | It errs toward less credit, never more; collateral is untouched | Owner-gated rehabilitation (roadmap) |
+| A trusted pool can flag any wallet | Admission is owner-curated; a pool can be demoted or removed (removal pauses it); a flag removes only the unsecured part | Graded pool trust (roadmap) |
+| Identity is per address, so a defaulter can start a new wallet | A fresh wallet gets only the small starter quota (tier 0, shared across pools by Catena so no pool adds a full starter limit); raises climb one tier per raise period | Parallel wallets are not stopped; Sybil resistance (roadmap) |
+| Unsecured limits (20 / 50 / 100) are testnet values; bust-out is profitable when cycles are free | A wallet's loss is capped by its limit; a pilot pool can cap draws itself and charge per cycle | Re-sized limits need a redeploy ([economics.md](docs/economics.md)) |
+| The model is no more accurate than a fitted linear formula, on synthetic data | Hard rules sit outside the model: a default is zero, cuts are immediate, raises are rate-limited; inference is monotone | Re-fit on real data before real funds |
+| A default reaches the other chains in about 1 to 3 s | The pool that sees it blocks at once; others are bounded by their old quota | No faster path on current infrastructure |
+| Every scoring calls back every pool, and a pool can run out of callback funds | At most 12 pools (406k gas for two pools against a 900k cap, about 28k per extra pool); an unfunded pool keeps its old limit and `requestSync` repairs it | Cheaper fan-out (roadmap) |
+| No block-explorer source verification | `script/verify_build.sh` rebuilds from source and matches all five deployed contracts byte for byte | Explorer verification if Sourcify gains solc 0.8.30 |
+
+More detail: a default is permanent in this build: `defaulted` is never cleared, so a defaulter who later repays stays at tier 0 for
 unsecured credit. A trusted pool can flag any wallet, which is why pool admission is curated. Owner-gated rehabilitation and
 graded pool trust are on the roadmap.
 
