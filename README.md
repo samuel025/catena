@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/samuel025/catena/actions/workflows/test.yml/badge.svg)](https://github.com/samuel025/catena/actions/workflows/test.yml)
 
-**[Live demo](https://catena-reactive.vercel.app/)** · **[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw)** · [Judge sheet](docs/JUDGE_SHEET.md) · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
+**[Live demo](https://catena-reactive.vercel.app/)** · **[Demo video (2:52)](https://www.youtube.com/watch?v=w2GAdhFsLKw)** · [Judge sheet](docs/JUDGE_SHEET.md) · [Limits](#limits) · Reactive Omni Buildathon, **Reactive Meets AI** track · live on
 Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ### Credit that follows a wallet across chains. Scored by an AI model inside a Reactive contract, enforced in every connected lending pool about two seconds later.
@@ -13,15 +13,13 @@ Reactive Lasna, Base Sepolia and Unichain Sepolia testnets
 
 ![The Catena dashboard](docs/img/dashboard-hero.png)
 
-**For judges:** a one-page evidence map is in [docs/JUDGE_SHEET.md](docs/JUDGE_SHEET.md).
-
 > **Judge it in 2 minutes** on the [live dashboard](https://catena-reactive.vercel.app/) (or watch the [2:52 demo video](https://www.youtube.com/watch?v=w2GAdhFsLKw), recorded on this deployment):
 > 1. **Live proof:** a real repayment on Base, scored on Lasna, new limit on Unichain **2 s** later, replayed from the chains.
 > 2. **Connect a wallet** (Base Sepolia gas only): borrow 1, repay within 40 s, and watch your limit change on both chains.
 > 3. **Pools in the network:** a lending pool that joined *after* launch received an existing wallet's limit **1 s** after asking.
 
 ## The problem
-DeFi lending has no memory. To borrow 100 you lock up 150, whether you have repaid a hundred loans or none, because a lender
+DeFi lending has no memory. To borrow 100 you typically lock up about 150, whether you have repaid a hundred loans or none, because a lender
 cannot see who pays back. And the little history that exists is trapped on one chain: repay every loan on Base and a lender
 on Unichain still treats you as a stranger. As liquidity spreads across more chains, every borrower starts from zero on each.
 
@@ -30,13 +28,22 @@ Catena is a **cross-chain credit layer** that lending pools plug into, even afte
 - **One passport per wallet**, built from loan events in every connected pool, on every connected chain.
 - **An AI model scores it inside a Reactive contract.** No oracle, no off-chain server, no model you have to trust blindly.
 - **The score becomes a borrowing limit in every pool.** Repay on Base and the new limit reaches Unichain about two seconds
-  later. Default anywhere and unsecured credit is cut everywhere.
+  later. Default anywhere and unsecured credit is cut everywhere within seconds.
 - **Any lending pool can join a running network** by inheriting one contract, without ever letting total credit exceed the
   wallet's limit.
 
 **Who it's for.** *Lending protocols* on more than one chain, which can lend with less collateral to borrowers with a proven
 record and cut off a defaulter everywhere within seconds. *Borrowers*, whose good history stops being trapped on one chain. *New
 pools*, which start with the network's whole repayment history from day one instead of an empty book.
+
+## Realistic first deployment
+Who would use this first? A **pilot with 2 to 3 curated lending pools**, **capped unsecured limits**, and **collateral reduction rather than
+unsecured loans**: borrowers still post real collateral, and a good cross-chain record lowers how much. The lender's worst case on a default is
+the capped unsecured part; collateral covers the rest. Each pool chooses its own cap because the kit leaves lending terms to the pool. The
+deployed tier limits (4 / 20 / 50 / 100) are demo values, and the demo pool records collateral without custody (see [Limits](#limits));
+[docs/economics.md](docs/economics.md) gives the sizing rule a pilot would use, and the levers that need no contract change. The one-page
+plan, metrics and what must happen before real funds (audit, real-data model, real collateral custody, redeploy with pilot parameters) is in
+[docs/pilot.md](docs/pilot.md).
 
 ## Why it needs Reactive
 Without Reactive, cross-chain credit needs a keeper, an oracle or a bridge: someone off-chain to watch one chain and act on
@@ -92,7 +99,7 @@ flowchart LR
 
 The dashboard replays both recorded sequences from the chains (transaction hashes in `web/loop.js`).
 
-**What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in a collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. This assumes the 100 is drawn across all connected pools combined, because the tier limit is split between pools by share (40 / 40 / 20), so no single pool lends the full amount. The network over-lends 14.3% of the time against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
+**What the tiers buy** (synthetic data, illustrative; method in [docs/MODEL_VALUE.md](docs/MODEL_VALUE.md)): collateral needed to borrow 100 falls from 200 in the demo collateral-only pool to 192 / 160 / 100 / 0 at tiers 0 / 1 / 2 / 3. The demo pool counts collateral at one half (200%), stricter than the roughly 150% typical lenders use, so the baseline is the pool that actually exists, not the 150 above. This assumes the 100 is drawn across all connected pools combined, because the tier limit is split between pools by share (40 / 40 / 20), so no single pool lends the full amount. The network over-lends 14.3% of the time (its predicted tier is above the borrower's true tier in the synthetic data, so the limit would be too high) against 15.5% for a fitted linear formula and 42.5% for a hand-set one.
 
 **Same wallet, with and without Catena** (read from the chains on 2026-12-05; Unichain Sepolia, no collateral posted, so the whole limit is the unsecured part):
 
@@ -229,14 +236,6 @@ resolution (median 1 s to the same chain, 2 s to the other; [docs/LATENCY.md](do
 | `docs/` | integration guide, judge sheet, limit sizing (`economics.md`), pilot proposal (`pilot.md`), latency, model value, demo script, reproducing the deployments |
 | `video/` | the demo film: `film-v3/` (current, with a live dashboard recording) and `film/` (earlier cut) |
 
-## Realistic first deployment
-Who would use this first? A **pilot with 2 to 3 curated lending pools**, **capped unsecured limits**, and **collateral reduction rather than
-unsecured loans**: borrowers still post collateral, and a good cross-chain record lowers how much. The worst case on a default is then
-bounded by collateral plus a small capped unsecured part, and each pool chooses its own cap because the kit leaves lending terms to the
-pool. The deployed tier limits (4 / 20 / 50 / 100) are demo values; [docs/economics.md](docs/economics.md) gives the sizing rule a pilot would use,
-and the levers that need no contract change. The one-page plan, metrics and what must happen before real funds (audit,
-real-data model, redeploy with pilot parameters) is in [docs/pilot.md](docs/pilot.md).
-
 ## Roadmap
 1. **Sybil resistance with an onchain proof-of-humanity attestation.** The Reactive contract subscribes to attestation
    events (issued or revoked) on the chain that hosts them, and records a `verified` flag in the passport. Only verified
@@ -262,15 +261,10 @@ Known gaps, and what keeps each one bounded today. "Bounded" is not "solved": th
 | The model is no more accurate than a fitted linear formula, on synthetic data | Hard rules sit outside the model: a default is zero, cuts are immediate, raises are rate-limited; inference is monotone | Re-fit on real data before real funds |
 | A default reaches the other chains in about 1 to 3 s | The pool that sees it blocks at once; others are bounded by their old quota | No faster path on current infrastructure |
 | Every scoring calls back every pool, and a pool can run out of callback funds | At most 12 pools (406k gas for two pools against a 900k cap, about 28k per extra pool); an unfunded pool keeps its old limit and `requestSync` repairs it | Cheaper fan-out (roadmap) |
+| Collateral and loans are accounting in the demo pool: deposits are recorded, a borrow moves no funds, and there is no withdrawal or liquidation | Nothing lends real funds here; the pool is a harness for the credit layer, and limits are computed and enforced, not paid out | Real collateral custody, withdrawal and liquidation before any real funds (pilot pools bring their own) |
 | No block-explorer source verification | `script/verify_build.sh` rebuilds from source and matches all five deployed contracts byte for byte | Explorer verification if Sourcify gains solc 0.8.30 |
 
-More detail: a default is permanent in this build: `defaulted` is never cleared, so a defaulter who later repays stays at tier 0 for
-unsecured credit. A trusted pool can flag any wallet, which is why pool admission is curated. Owner-gated rehabilitation and
-graded pool trust are on the roadmap.
-
-Synthetic training data. Identity is per address, so a defaulter can open a new wallet (which starts at the starter
-quota); see the roadmap below for the planned fix. Collateral is accounting only. No block-explorer verification: Sourcify's compiler worker fails for
-solc 0.8.29 and 0.8.30, which the Omni library requires. Instead `script/verify_build.sh` rebuilds from source and compares all five
-deployed contracts byte for byte (immutables masked), and all five match (`docs/REPRODUCING_DEPLOYMENTS.md`).
+Explorer verification is blocked because Sourcify's compiler worker fails for solc 0.8.29 and 0.8.30, which the Omni library requires;
+`script/verify_build.sh` covers it, and the steps are in `docs/REPRODUCING_DEPLOYMENTS.md`.
 
 Developed with AI assistance (Claude Code). MIT licensed.
