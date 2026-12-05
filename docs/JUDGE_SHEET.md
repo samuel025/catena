@@ -31,6 +31,6 @@ bounded by the quota they already held. A default is permanent in this build, an
 **Why synthetic data?** There is no real, consented loan data for this project, and inventing real-looking results would be worse. Every figure is labelled
 synthetic, the hard rules sit outside the model, and the model must be re-fitted on real data before real funds ([pilot.md](pilot.md)).
 
-**Can someone climb the tiers and then default (bust-out)?** Yes, at the deployed testnet limits: they are demo values and cycles cost only gas. The
-arithmetic, the numbers derived from the shipped model, and the levers a pilot can use without a contract change are in [economics.md](economics.md).
+**Can someone climb the tiers and then default (bust-out)?** At the demo limits, in principle yes: they are sized for a testnet and the demo pools charge nothing per
+cycle. A pilot would size limits by the rule in [economics.md](economics.md), which also gives the numbers derived from the shipped model and the levers that need no contract change.
 Identity is per address today, so parallel wallets are a known gap (Sybil resistance is on the roadmap).

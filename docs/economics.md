@@ -1,9 +1,9 @@
 # Limit sizing: is the unsecured limit smaller than what it costs to earn?
 
 This answers the bust-out question: *what stops a borrower from climbing the tiers, drawing the unsecured limit and defaulting?*
-Short answer: **in the current build, only small stakes and the pool's own caps. The deployed tier limits (4 / 20 / 50 / 100) are
-testnet demo values and do not satisfy the rule below. A real pilot must size limits so they do.** This note shows the rule, the numbers
-that come from the shipped model, and the levers that need no contract change.
+Short answer: **today, small stakes and each pool's own caps. The deployed tier limits (4 / 20 / 50 / 100) are demo values chosen for a
+testnet, not sized by the rule below. A pilot would size them by that rule.** This note shows the rule, the numbers that come from the
+shipped model, and the levers that need no contract change.
 
 Everything derived here is produced by `model/economics.py` (run `.venv/bin/python model/economics.py`), which drives the same state
 machine the contract uses (`model/replay.py`) with the shipped weights. No fee, gas or interest figure is assumed.
@@ -37,9 +37,9 @@ account age. Full output: `model/economics.py`.
 
 ## Reading it honestly
 
-- Each cycle borrows 1 unit, so a cycle costs the borrower interest on 1 unit plus gas. The deployed pools charge **no interest or fee**, so a
-  cycle costs only gas, far below the 20 to 25 units that would make a bust-out unprofitable. **With the deployed limits and free
-  cycles, a one-wallet bust-out is profitable at tiers 1 to 3.** The loss to a pool is bounded by that wallet's limit, but it is real.
+- Each cycle borrows 1 unit, so a cycle costs the borrower interest on 1 unit plus gas. The demo pools charge no interest or fee, so a cycle
+  costs only gas, well below the 20 to 25 units at which a bust-out would stop paying. That is why the demo limits are not a lending
+  configuration: with free cycles, a single wallet could draw its limit and default. The exposure is bounded by that wallet's limit.
 - One wallet is not the bound. Addresses are the identity today, so an attacker can run many wallets in parallel and multiply the loss.
   The planned fix is Sybil resistance (README roadmap); until then the starter quota (tier 0, 4 in total across pools) is the
   per-wallet cost of a fresh start.
